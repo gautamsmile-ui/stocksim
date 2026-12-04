@@ -1,0 +1,65 @@
+# StockSim: PostgreSQL + FastAPI API + APScheduler worker + React web (nginx)
+#   cp .env.example .env   # then edit
+#   docker compose up --build
+#   docker compose run --rm api python -m app.cli backfill --days 365
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-stocksim}:${POSTGRES_PASSWORD:-stocksim}@db:5432/${POSTGRES_DB:-stocksim}
+    DATA_CACHE_DIR: /app/data_cache
+  volumes:
+    - data_cache:/app/data_cache
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stocksim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stocksim}
+      POSTGRES_DB: ${POSTGRES_DB:-stocksim}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stocksim}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  scheduler:
+    <<: *backend
+    command: ["python", "-m", "app.scheduler"]
+    depends_on:
+      api:
+        condition: service_healthy  # api runs the migrations
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  data_cache:

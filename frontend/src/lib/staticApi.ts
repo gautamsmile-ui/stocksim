@@ -1,0 +1,403 @@
+/**
+ * Serverless implementation of the API for the GitHub Pages edition.
+ *
+ * - Market data: JSON files published daily by GitHub Actions (public/data/*).
+ * - Profiles, portfolios and transactions: stored in this browser (localStorage).
+ * - Accounting follows exactly the same rules as the Python backend, using
+ *   BigInt fixed-point arithmetic (1 unit = 1e-8) so no floating point is used.
+ */
+import { ApiError, tokenStore } from "./http";
+import type {
+  Dashboard, Holding, IngestionRun, MarketStatus, OrderResult, Page, PortfolioDetail, PortfolioSummary,
+  PricePoint, Stock, StockHistory, TokenResponse, Transaction, User,
+} from "./types";
+
+// ------------------------------------------------------------------ fixed point (scale 1e8)
+const S = 100_000_000n;
+const STARTING = "100000";
+
+function roundDiv(n: bigint, d: bigint): bigint {
+  // Division rounding half away from zero (matches Decimal ROUND_HALF_UP).
+  const neg = (n < 0n) !== (d < 0n);
+  const an = n < 0n ? -n : n;
+  const ad = d < 0n ? -d : d;
+  const q = (an * 2n + ad) / (ad * 2n);
+  return neg ? -q : q;
+}
+function parse(v: string | number): bigint {
+  const str = String(v).trim();
+  if (!/^-?\d+(\.\d+)?$/.test(str)) throw new ApiError(422, `Invalid number: ${str}`);
+  const neg = str.startsWith("-");
+  const [i, f = ""] = str.replace("-", "").split(".");
+  const units = BigInt(i) * S + BigInt((f + "00000000").slice(0, 8));
+  return neg ? -units : units;
+}
+function decimals(v: string): number { return (String(v).split(".")[1] ?? "").length; }
+function fmt(u: bigint, dp: number): string {
+  const r = roundDiv(u, 10n ** BigInt(8 - dp));
+  const neg = r < 0n;
+  const a = neg ? -r : r;
+  const base = 10n ** BigInt(dp);
+  const int = a / base;
+  const frac = dp ? "." + (a % base).toString().padStart(dp, "0") : "";
+  return `${neg ? "-" : ""}${int}${frac}`;
+}
+const q4 = (u: bigint) => roundDiv(u, 10_000n) * 10_000n; // round to 1e-4
+const mulQ4 = (a: bigint, b: bigint) => roundDiv(a * b, 1_000_000_000_000n) * 10_000n; // exact product → 1e-4
+const pct = (num: bigint, den: bigint): string | null => (den === 0n ? null : fmt(roundDiv(num * 100n * 100n, den) * 1_000_000n, 2));
+
+// ------------------------------------------------------------------ market data files
+const BASE = import.meta.env.BASE_URL;
+interface RawStock extends Stock { source: string | null }
+interface Meta { generated_at: string; data_mode: string; markets: MarketStatus["markets"] }
+let stocksP: Promise<RawStock[]> | null = null;
+let metaP: Promise<Meta> | null = null;
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE}data/${path}`, { cache: "no-cache" });
+  if (!res.ok) throw new ApiError(res.status, res.status === 404 ? "Not found" : `Could not load ${path}`);
+  return res.json();
+}
+const allStocks = () => (stocksP ??= getJson<RawStock[]>("stocks.json").catch((e) => { stocksP = null; throw e; }));
+const meta = () => (metaP ??= getJson<Meta>("meta.json").catch((e) => { metaP = null; throw e; }));
+const keyOf = (s: { exchange: string; symbol: string }) => `${s.exchange}:${s.symbol}`;
+
+async function stockByKey(): Promise<Map<string, RawStock>> {
+  return new Map((await allStocks()).map((s) => [keyOf(s), s]));
+}
+async function stockById(id: number): Promise<RawStock> {
+  const s = (await allStocks()).find((x) => x.id === id);
+  if (!s) throw new ApiError(404, "Stock not found");
+  return s;
+}
+
+// ------------------------------------------------------------------ local storage model
+interface LUser { id: string; email: string; display_name: string; salt: string; hash: string; created_at: string }
+interface LPortfolio { id: number; name: string; starting: string; current: string; is_active: boolean; archived_at: string | null; created_at: string }
+interface LHolding { portfolio_id: number; key: string; qty: string; avg: string; created_at: string; updated_at: string }
+interface LTxn {
+  id: number; portfolio_id: number; key: string; type: "BUY" | "SELL"; qty: string; price: string; total: string;
+  commission: string; balance_after: string; realized: string | null; executed_at: string; data_date: string;
+}
+interface LData { seq: number; portfolios: LPortfolio[]; holdings: LHolding[]; transactions: LTxn[] }
+
+const USERS_KEY = "stocksim.static.users";
+const dataKey = (uid: string) => `stocksim.static.data.${uid}`;
+
+function load<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+}
+function save(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch { throw new ApiError(500, "Your browser blocked local storage, so the simulator can't save your portfolio."); }
+}
+const users = () => load<Record<string, LUser>>(USERS_KEY, {});
+const nowIso = () => new Date().toISOString();
+
+function currentUser(): LUser {
+  const id = tokenStore.get();
+  const u = id ? users()[id] : undefined;
+  if (!u) { if (id) { tokenStore.clear(); window.dispatchEvent(new Event("stocksim:logout")); } throw new ApiError(401, "Not authenticated"); }
+  return u;
+}
+function newPortfolio(d: LData, name = "My Portfolio"): LPortfolio {
+  const start = fmt(q4(parse(STARTING)), 4);
+  const p: LPortfolio = { id: ++d.seq, name, starting: start, current: start, is_active: true, archived_at: null, created_at: nowIso() };
+  d.portfolios.push(p);
+  return p;
+}
+function userData(): { d: LData; p: LPortfolio; commit: () => void } {
+  const u = currentUser();
+  const d = load<LData>(dataKey(u.id), { seq: 0, portfolios: [], holdings: [], transactions: [] });
+  let p = d.portfolios.find((x) => x.is_active);
+  if (!p) { p = newPortfolio(d); save(dataKey(u.id), d); }
+  return { d, p, commit: () => save(dataKey(u.id), d) };
+}
+const toUser = (u: LUser): User => ({ id: 0, email: u.email, display_name: u.display_name, is_admin: false, created_at: u.created_at });
+
+async function hashPassword(password: string, saltB64?: string): Promise<{ salt: string; hash: string }> {
+  const salt = saltB64 ? Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0)) : crypto.getRandomValues(new Uint8Array(16));
+  const keyMat = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 150_000 }, keyMat, 256);
+  const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b)));
+  return { salt: b64(salt), hash: b64(bits) };
+}
+
+// ------------------------------------------------------------------ valuation
+async function holdingsOut(d: LData, p: LPortfolio): Promise<Holding[]> {
+  const byKey = await stockByKey();
+  const rows = d.holdings.filter((h) => h.portfolio_id === p.id && parse(h.qty) > 0n).map((h) => {
+    const s = byKey.get(h.key);
+    const qty = parse(h.qty), avg = parse(h.avg);
+    const close = s?.quote.latest_close ? parse(s.quote.latest_close) : null;
+    const cost = mulQ4(qty, avg);
+    const value = close !== null ? mulQ4(qty, close) : cost;
+    const day = s?.quote.change_points ? mulQ4(qty, parse(s.quote.change_points)) : 0n;
+    const [exchange, symbol] = h.key.split(/:(.*)/s);
+    return {
+      raw: { value, cost, day },
+      out: {
+        stock_id: s?.id ?? -1, symbol, exchange, company_name: s?.company_name ?? symbol, sector: s?.sector ?? null,
+        quantity: fmt(qty, 8), average_cost_points: fmt(avg, 8), cost_basis_points: fmt(cost, 4),
+        latest_close: s?.quote.latest_close ?? null, price_date: s?.quote.snapshot_date ?? null,
+        market_value_points: fmt(value, 4), unrealized_pnl_points: fmt(value - cost, 4),
+        unrealized_pnl_percent: pct(value - cost, cost), day_change_points: fmt(day, 4), allocation_percent: "0.00",
+      } as Holding,
+    };
+  });
+  const total = rows.reduce((a, r) => a + r.raw.value, 0n);
+  rows.forEach((r) => (r.out.allocation_percent = pct(r.raw.value, total) ?? "0.00"));
+  rows.sort((a, b) => (b.raw.value > a.raw.value ? 1 : b.raw.value < a.raw.value ? -1 : 0));
+  return rows.map((r) => r.out);
+}
+
+async function summarize(d: LData, p: LPortfolio, holdings?: Holding[]): Promise<PortfolioSummary> {
+  const hs = holdings ?? (await holdingsOut(d, p));
+  const sum = (f: (h: Holding) => string) => hs.reduce((a, h) => a + parse(f(h)), 0n);
+  const value = sum((h) => h.market_value_points), invested = sum((h) => h.cost_basis_points), day = sum((h) => h.day_change_points);
+  const cash = parse(p.current), start = parse(p.starting);
+  const total = cash + value;
+  const realized = d.transactions.filter((t) => t.portfolio_id === p.id && t.realized).reduce((a, t) => a + parse(t.realized!), 0n);
+  return {
+    portfolio_id: p.id, name: p.name, starting_points: fmt(start, 4), available_points: fmt(cash, 4),
+    invested_points: fmt(invested, 4), holdings_value_points: fmt(value, 4), total_value_points: fmt(total, 4),
+    unrealized_pnl_points: fmt(value - invested, 4), realized_pnl_points: fmt(q4(realized), 4),
+    total_return_points: fmt(total - start, 4), total_return_percent: pct(total - start, start) ?? "0.00",
+    day_change_points: fmt(day, 4), day_change_percent: pct(day, total - day), created_at: p.created_at,
+  };
+}
+
+async function txnOut(t: LTxn): Promise<Transaction> {
+  const s = (await stockByKey()).get(t.key);
+  const [exchange, symbol] = t.key.split(/:(.*)/s);
+  return {
+    id: t.id, stock_id: s?.id ?? -1, symbol, exchange, company_name: s?.company_name ?? symbol, transaction_type: t.type,
+    quantity: t.qty, price_points_per_share: t.price, total_points: t.total, commission_points: t.commission,
+    points_balance_after: t.balance_after, realized_pnl_points: t.realized, executed_at: t.executed_at, data_date: t.data_date,
+  };
+}
+
+function paginate<T>(items: T[], page = 1, size = 25): Page<T> {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  return { items: items.slice((page - 1) * size, page * size), total: items.length, page, page_size: size, pages };
+}
+
+async function transactions(p: { page?: number; page_size?: number; type?: string; stock_id?: number }): Promise<Page<Transaction>> {
+  const { d, p: pf } = userData();
+  let key: string | undefined;
+  if (p.stock_id) key = keyOf(await stockById(p.stock_id));
+  const list = d.transactions
+    .filter((t) => t.portfolio_id === pf.id && (!p.type || t.type === p.type) && (!key || t.key === key))
+    .sort((a, b) => b.id - a.id);
+  const pg = paginate(list, p.page, p.page_size);
+  return { ...pg, items: await Promise.all(pg.items.map(txnOut)) };
+}
+
+async function marketStatus(): Promise<MarketStatus> {
+  const m = await meta();
+  return { data_mode: m.data_mode, generated_at: m.generated_at, markets: m.markets };
+}
+
+async function movers(limit = 5) {
+  const all = (await allStocks()).filter((s) => s.is_active && s.quote.change_percent !== null);
+  const cp = (s: Stock) => Number(s.quote.change_percent);
+  return {
+    gainers: all.filter((s) => cp(s) > 0).sort((a, b) => cp(b) - cp(a)).slice(0, limit),
+    losers: all.filter((s) => cp(s) < 0).sort((a, b) => cp(a) - cp(b)).slice(0, limit),
+  };
+}
+
+// ------------------------------------------------------------------ orders
+const ZERO = 0n;
+const COMMISSION = 0n;
+
+async function orderResult(d: LData, p: LPortfolio, t: LTxn): Promise<OrderResult> {
+  return { transaction: await txnOut(t), portfolio: await summarize(d, p) };
+}
+
+async function buy(body: { stock_id: number; amount_points?: string; quantity?: string }): Promise<OrderResult> {
+  const { d, p, commit } = userData();
+  const s = await stockById(body.stock_id);
+  if (!s.is_active) throw new ApiError(400, `${s.symbol} is not currently tradable`);
+  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available yet for ${s.symbol}`);
+  if ((body.amount_points === undefined) === (body.quantity === undefined)) throw new ApiError(422, "Provide exactly one of amount_points or quantity");
+  const price = parse(s.quote.latest_close);
+  let qty: bigint;
+  if (body.amount_points !== undefined) {
+    if (decimals(body.amount_points) > 4) throw new ApiError(422, "amount_points: at most 4 decimal places");
+    const budget = q4(parse(body.amount_points)) - COMMISSION;
+    if (budget <= 0n) throw new ApiError(422, "Investment amount must be greater than 0");
+    qty = (budget * S) / price; // floor to 1e-8
+  } else {
+    if (decimals(body.quantity!) > 8) throw new ApiError(422, "quantity: at most 8 decimal places");
+    qty = parse(body.quantity!);
+  }
+  if (qty <= 0n) throw new ApiError(400, "Amount is too small to buy any quantity at the current price");
+  const total = mulQ4(qty, price) + COMMISSION;
+  const cash = parse(p.current);
+  if (total > cash) throw new ApiError(422, `Insufficient points: order needs ${fmt(total, 4)} but only ${fmt(cash, 4)} are available`);
+
+  const key = keyOf(s);
+  let h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
+  if (!h) { h = { portfolio_id: p.id, key, qty: "0", avg: "0", created_at: nowIso(), updated_at: nowIso() }; d.holdings.push(h); }
+  const oldQty = parse(h.qty), oldAvg = parse(h.avg);
+  const newQty = oldQty + qty;
+  const newAvg = roundDiv(oldQty * oldAvg + total * S, newQty);
+  h.qty = fmt(newQty, 8); h.avg = fmt(newAvg, 8); h.updated_at = nowIso();
+  p.current = fmt(cash - total, 4);
+  const t: LTxn = {
+    id: ++d.seq, portfolio_id: p.id, key, type: "BUY", qty: fmt(qty, 8), price: fmt(price, 4), total: fmt(total, 4),
+    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: null, executed_at: nowIso(), data_date: s.quote.snapshot_date,
+  };
+  d.transactions.push(t);
+  commit();
+  return orderResult(d, p, t);
+}
+
+async function sell(body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean }): Promise<OrderResult> {
+  const { d, p, commit } = userData();
+  const s = await stockById(body.stock_id);
+  const key = keyOf(s);
+  const h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
+  const owned = h ? parse(h.qty) : ZERO;
+  if (!h || owned <= 0n) throw new ApiError(422, `You do not own any ${s.symbol}`);
+  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available for ${s.symbol}`);
+  const given = [body.quantity !== undefined, body.amount_points !== undefined, !!body.sell_all].filter(Boolean).length;
+  if (given !== 1) throw new ApiError(422, "Provide exactly one of quantity, amount_points or sell_all");
+  const price = parse(s.quote.latest_close);
+  let qty: bigint;
+  if (body.sell_all) qty = owned;
+  else if (body.amount_points !== undefined) {
+    qty = ((q4(parse(body.amount_points)) + COMMISSION) * S) / price;
+    if (qty > owned) throw new ApiError(422, `Amount exceeds your position value (${fmt(mulQ4(owned, price), 4)} points)`);
+  } else {
+    if (decimals(body.quantity!) > 8) throw new ApiError(422, "quantity: at most 8 decimal places");
+    qty = parse(body.quantity!);
+  }
+  if (qty <= 0n) throw new ApiError(400, "Quantity must be positive");
+  if (qty > owned) throw new ApiError(422, `Cannot sell ${fmt(qty, 8)} shares; you own ${h.qty}`);
+  const proceeds = mulQ4(qty, price) - COMMISSION;
+  const realized = proceeds - mulQ4(qty, parse(h.avg));
+  const remaining = owned - qty;
+  if (remaining === 0n) d.holdings = d.holdings.filter((x) => x !== h);
+  else { h.qty = fmt(remaining, 8); h.updated_at = nowIso(); }
+  p.current = fmt(parse(p.current) + proceeds, 4);
+  const t: LTxn = {
+    id: ++d.seq, portfolio_id: p.id, key, type: "SELL", qty: fmt(qty, 8), price: fmt(price, 4), total: fmt(proceeds, 4),
+    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: fmt(realized, 4), executed_at: nowIso(), data_date: s.quote.snapshot_date,
+  };
+  d.transactions.push(t);
+  commit();
+  return orderResult(d, p, t);
+}
+
+// ------------------------------------------------------------------ public API (same shape as the server API)
+const RANGE_DAYS: Record<string, number | null> = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, ALL: null };
+
+export const staticApi = {
+  register: async (email: string, password: string, display_name: string): Promise<TokenResponse> => {
+    email = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(422, "email: enter a valid email address");
+    if (password.length < 8) throw new ApiError(422, "password: must be at least 8 characters");
+    if (!display_name.trim()) throw new ApiError(422, "display_name: must not be blank");
+    const all = users();
+    if (Object.values(all).some((u) => u.email === email)) throw new ApiError(409, "A profile with this email already exists in this browser");
+    const { salt, hash } = await hashPassword(password);
+    const u: LUser = { id: crypto.randomUUID(), email, display_name: display_name.trim(), salt, hash, created_at: nowIso() };
+    all[u.id] = u;
+    save(USERS_KEY, all);
+    tokenStore.set(u.id);
+    userData();
+    return { access_token: u.id, token_type: "bearer", expires_in: 0, user: toUser(u) };
+  },
+  login: async (email: string, password: string): Promise<TokenResponse> => {
+    const u = Object.values(users()).find((x) => x.email === email.trim().toLowerCase());
+    if (!u || (await hashPassword(password, u.salt)).hash !== u.hash) {
+      throw new ApiError(401, "Invalid email or password. Profiles are saved per browser — sign up here if you created yours on another device.");
+    }
+    return { access_token: u.id, token_type: "bearer", expires_in: 0, user: toUser(u) };
+  },
+  me: async (): Promise<User> => toUser(currentUser()),
+
+  stocks: async (p: { q?: string; market?: string; sector?: string; sort?: string; page?: number; page_size?: number }): Promise<Page<Stock>> => {
+    let list = (await allStocks()).filter((s) => s.is_active);
+    if (p.q) { const q = p.q.trim().toLowerCase(); list = list.filter((s) => s.symbol.toLowerCase().includes(q) || s.company_name.toLowerCase().includes(q)); }
+    if (p.market) list = list.filter((s) => s.market === p.market);
+    if (p.sector) list = list.filter((s) => s.sector === p.sector);
+    const num = (v: string | null) => (v === null ? null : Number(v));
+    const by = (f: (s: Stock) => number | null, dir: 1 | -1) => (a: Stock, b: Stock) => {
+      const x = f(a), y = f(b);
+      if (x === null) return y === null ? 0 : 1;
+      if (y === null) return -1;
+      return (x - y) * dir || a.symbol.localeCompare(b.symbol);
+    };
+    const sorters: Record<string, (a: Stock, b: Stock) => number> = {
+      symbol: (a, b) => a.symbol.localeCompare(b.symbol),
+      name: (a, b) => a.company_name.localeCompare(b.company_name),
+      change_percent: by((s) => num(s.quote.change_percent), 1),
+      "-change_percent": by((s) => num(s.quote.change_percent), -1),
+      price: by((s) => num(s.quote.latest_close), 1),
+      "-price": by((s) => num(s.quote.latest_close), -1),
+    };
+    list = [...list].sort(sorters[p.sort ?? "symbol"] ?? sorters.symbol);
+    return paginate(list, p.page, p.page_size ?? 50);
+  },
+  sectors: async (): Promise<string[]> =>
+    [...new Set((await allStocks()).filter((s) => s.is_active && s.sector).map((s) => s.sector!))].sort(),
+  stock: async (exchange: string, symbol: string): Promise<Stock> => {
+    const s = (await stockByKey()).get(`${exchange.toUpperCase()}:${symbol.toUpperCase()}`);
+    if (!s) throw new ApiError(404, `Stock ${exchange}:${symbol} not found`);
+    return s;
+  },
+  history: async (exchange: string, symbol: string, range: string): Promise<StockHistory> => {
+    const s = await staticApi.stock(exchange, symbol);
+    const file = `${s.exchange}_${s.symbol.replace(/[^A-Za-z0-9-]/g, "_")}.json`;
+    const h = await getJson<{ source: string | null; d: string[]; o: string[]; h: string[]; l: string[]; c: string[]; v: number[] }>(`history/${file}`);
+    const days = RANGE_DAYS[range] ?? RANGE_DAYS["1Y"];
+    const last = h.d.length ? new Date(h.d[h.d.length - 1]) : new Date();
+    const since = days ? new Date(last.getTime() - days * 86_400_000).toISOString().slice(0, 10) : "";
+    const points: PricePoint[] = [];
+    h.d.forEach((d, i) => { if (d >= since) points.push({ trade_date: d, open: h.o[i], high: h.h[i], low: h.l[i], close: h.c[i], volume: h.v[i] }); });
+    return { stock_id: s.id, range, source: h.source, points };
+  },
+  marketStatus,
+
+  dashboard: async (): Promise<Dashboard> => {
+    const { d, p } = userData();
+    const [{ gainers, losers }, recent, status] = await Promise.all([movers(5), transactions({ page: 1, page_size: 8 }), marketStatus()]);
+    return { portfolio: await summarize(d, p), top_gainers: gainers, top_losers: losers, recent_transactions: recent.items, market_status: status };
+  },
+  portfolio: async (): Promise<PortfolioDetail> => {
+    const { d, p } = userData();
+    const holdings = await holdingsOut(d, p);
+    return { ...(await summarize(d, p, holdings)), holdings };
+  },
+  holding: async (stockId: number): Promise<Holding | null> => {
+    const { d, p } = userData();
+    return (await holdingsOut(d, p)).find((h) => h.stock_id === stockId) ?? null;
+  },
+  transactions,
+  archived: async (): Promise<PortfolioSummary[]> => {
+    const { d } = userData();
+    const old = d.portfolios.filter((x) => !x.is_active).sort((a, b) => (b.archived_at ?? "").localeCompare(a.archived_at ?? ""));
+    return Promise.all(old.map((x) => summarize(d, x)));
+  },
+  buy,
+  sell,
+  reset: async (): Promise<PortfolioSummary> => {
+    const { d, p, commit } = userData();
+    p.is_active = false;
+    p.archived_at = nowIso();
+    const fresh = newPortfolio(d, p.name);
+    commit();
+    return summarize(d, fresh);
+  },
+
+  ingest: async (_market: string, _backfill_days?: number): Promise<IngestionRun> => {
+    throw new ApiError(400, "Market data is refreshed automatically by GitHub Actions in this edition.");
+  },
+  ingestionRuns: async (): Promise<IngestionRun[]> => [],
+};
+
+// Exposed for unit checks in the browser console / tests.
+export const _fixed = { parse, fmt, q4, mulQ4, roundDiv, pct };

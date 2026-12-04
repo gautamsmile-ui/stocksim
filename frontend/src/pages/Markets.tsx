@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../lib/api";
+import { currencySymbol, date, points, stockPath } from "../lib/format";
+import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner } from "../components/ui";
+
+const MARKETS = [
+  { v: "", label: "All" },
+  { v: "IN", label: "India (NSE)" },
+  { v: "US", label: "U.S." },
+];
+const SORTS = [
+  { v: "symbol", label: "Symbol" },
+  { v: "-change_percent", label: "Top gainers" },
+  { v: "change_percent", label: "Top losers" },
+  { v: "-price", label: "Price: high → low" },
+  { v: "price", label: "Price: low → high" },
+];
+
+export default function Markets() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const market = params.get("market") ?? "";
+  const sort = params.get("sort") ?? "symbol";
+  const sector = params.get("sector") ?? "";
+  const page = Number(params.get("page") ?? 1);
+  const [q, setQ] = useState(params.get("q") ?? "");
+
+  const update = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    if (!("page" in patch)) next.delete("page");
+    setParams(next, { replace: true });
+  };
+
+  useEffect(() => {
+    const t = setTimeout(() => { if ((params.get("q") ?? "") !== q) update({ q }); }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  const sectors = useQuery({ queryKey: ["sectors"], queryFn: api.sectors, staleTime: Infinity });
+  const { data, isLoading, error, isFetching } = useQuery({
+    queryKey: ["stocks", market, sort, sector, params.get("q"), page],
+    queryFn: () => api.stocks({ q: params.get("q") ?? undefined, market, sort, sector, page, page_size: 25 }),
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Markets</h1>
+        <p className="text-sm text-slate-500">Latest end-of-day closes. Prices shown in virtual points (1 point = 1 unit of the stock's trading currency).</p>
+      </div>
+
+      <div className="card flex flex-col gap-3 lg:flex-row lg:items-center">
+        <input className="input lg:max-w-xs" placeholder="Search symbol or company…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+        <div className="flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
+          {MARKETS.map((m) => (
+            <button key={m.v} className={`rounded-md px-3 py-1.5 ${market === m.v ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
+          ))}
+        </div>
+        <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Sector">
+          <option value="">All sectors</option>
+          {sectors.data?.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className="input lg:w-48" value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort">
+          {SORTS.map((s) => <option key={s.v} value={s.v}>{s.label}</option>)}
+        </select>
+        {isFetching && !isLoading && <span className="text-xs text-slate-400">Updating…</span>}
+      </div>
+
+      <div className="card">
+        {isLoading ? <Spinner /> : error ? <ErrorBox error={error} /> : !data?.items.length ? <Empty>No stocks match your filters.</Empty> : (
+          <>
+            <div className="-mx-4 overflow-x-auto sm:mx-0">
+              <table className="min-w-full divide-y divide-slate-100">
+                <thead>
+                  <tr>
+                    <th className="th">Symbol</th><th className="th hidden md:table-cell">Company</th><th className="th hidden lg:table-cell">Sector</th>
+                    <th className="th text-right">Latest close</th><th className="th text-right">Change</th><th className="th text-right">% Change</th>
+                    <th className="th hidden sm:table-cell">As of</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.items.map((s) => (
+                    <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(stockPath(s.exchange, s.symbol))}>
+                      <td className="td">
+                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Synthetic demo prices">Demo</span>}</div>
+                        <div className="max-w-[12rem] truncate text-xs text-slate-500 md:hidden">{s.company_name}</div>
+                      </td>
+                      <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>
+                      <td className="td hidden text-slate-500 lg:table-cell">{s.sector ?? "—"}</td>
+                      <td className="td text-right tabular-nums">
+                        {points(s.quote.latest_close)} <span className="text-xs text-slate-400">{currencySymbol(s.currency)}</span>
+                      </td>
+                      <td className="td text-right"><Change points={s.quote.change_points} /></td>
+                      <td className="td text-right"><Change pct={s.quote.change_percent} /></td>
+                      <td className="td hidden text-slate-500 sm:table-cell">{date(s.quote.snapshot_date)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-2 flex items-center justify-between text-sm text-slate-500">
+              <span>{data.total} stocks</span>
+              <Pagination page={data.page} pages={data.pages} onChange={(p) => update({ page: String(p) })} />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

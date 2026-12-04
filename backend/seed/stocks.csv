@@ -1,0 +1,115 @@
+symbol,exchange,company_name,currency,sector,isin,provider_symbol,is_active
+ADANIENT,NSE,Adani Enterprises Ltd,INR,Metals & Mining,,,true
+ADANIPORTS,NSE,Adani Ports and Special Economic Zone Ltd,INR,Services,,,true
+APOLLOHOSP,NSE,Apollo Hospitals Enterprise Ltd,INR,Healthcare,,,true
+ASIANPAINT,NSE,Asian Paints Ltd,INR,Consumer Durables,,,true
+AXISBANK,NSE,Axis Bank Ltd,INR,Financial Services,,,true
+BAJAJ-AUTO,NSE,Bajaj Auto Ltd,INR,Automobile,,,true
+BAJFINANCE,NSE,Bajaj Finance Ltd,INR,Financial Services,,,true
+BAJAJFINSV,NSE,Bajaj Finserv Ltd,INR,Financial Services,,,true
+BEL,NSE,Bharat Electronics Ltd,INR,Capital Goods,,,true
+BHARTIARTL,NSE,Bharti Airtel Ltd,INR,Telecommunication,,,true
+CIPLA,NSE,Cipla Ltd,INR,Healthcare,,,true
+COALINDIA,NSE,Coal India Ltd,INR,Oil Gas & Consumable Fuels,,,true
+DRREDDY,NSE,Dr. Reddy's Laboratories Ltd,INR,Healthcare,,,true
+EICHERMOT,NSE,Eicher Motors Ltd,INR,Automobile,,,true
+ETERNAL,NSE,Eternal Ltd (Zomato),INR,Consumer Services,,,true
+GRASIM,NSE,Grasim Industries Ltd,INR,Construction Materials,,,true
+HCLTECH,NSE,HCL Technologies Ltd,INR,Information Technology,,,true
+HDFCBANK,NSE,HDFC Bank Ltd,INR,Financial Services,,,true
+HDFCLIFE,NSE,HDFC Life Insurance Company Ltd,INR,Financial Services,,,true
+HEROMOTOCO,NSE,Hero MotoCorp Ltd,INR,Automobile,,,true
+HINDALCO,NSE,Hindalco Industries Ltd,INR,Metals & Mining,,,true
+HINDUNILVR,NSE,Hindustan Unilever Ltd,INR,FMCG,,,true
+ICICIBANK,NSE,ICICI Bank Ltd,INR,Financial Services,,,true
+INDIGO,NSE,InterGlobe Aviation Ltd,INR,Services,,,true
+INDUSINDBK,NSE,IndusInd Bank Ltd,INR,Financial Services,,,true
+INFY,NSE,Infosys Ltd,INR,Information Technology,,,true
+ITC,NSE,ITC Ltd,INR,FMCG,,,true
+JIOFIN,NSE,Jio Financial Services Ltd,INR,Financial Services,,,true
+JSWSTEEL,NSE,JSW Steel Ltd,INR,Metals & Mining,,,true
+KOTAKBANK,NSE,Kotak Mahindra Bank Ltd,INR,Financial Services,,,true
+LT,NSE,Larsen & Toubro Ltd,INR,Construction,,,true
+M&M,NSE,Mahindra & Mahindra Ltd,INR,Automobile,,,true
+MARUTI,NSE,Maruti Suzuki India Ltd,INR,Automobile,,,true
+MAXHEALTH,NSE,Max Healthcare Institute Ltd,INR,Healthcare,,,true
+NESTLEIND,NSE,Nestle India Ltd,INR,FMCG,,,true
+NTPC,NSE,NTPC Ltd,INR,Power,,,true
+ONGC,NSE,Oil & Natural Gas Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
+POWERGRID,NSE,Power Grid Corporation of India Ltd,INR,Power,,,true
+RELIANCE,NSE,Reliance Industries Ltd,INR,Oil Gas & Consumable Fuels,,,true
+SBILIFE,NSE,SBI Life Insurance Company Ltd,INR,Financial Services,,,true
+SBIN,NSE,State Bank of India,INR,Financial Services,,,true
+SHRIRAMFIN,NSE,Shriram Finance Ltd,INR,Financial Services,,,true
+SUNPHARMA,NSE,Sun Pharmaceutical Industries Ltd,INR,Healthcare,,,true
+TATACONSUM,NSE,Tata Consumer Products Ltd,INR,FMCG,,,true
+TMPV,NSE,Tata Motors Passenger Vehicles Ltd,INR,Automobile,,,true
+TMCV,NSE,Tata Motors Ltd (Commercial Vehicles),INR,Automobile,,,true
+TATASTEEL,NSE,Tata Steel Ltd,INR,Metals & Mining,,,true
+TCS,NSE,Tata Consultancy Services Ltd,INR,Information Technology,,,true
+TECHM,NSE,Tech Mahindra Ltd,INR,Information Technology,,,true
+TITAN,NSE,Titan Company Ltd,INR,Consumer Durables,,,true
+TRENT,NSE,Trent Ltd,INR,Consumer Services,,,true
+ULTRACEMCO,NSE,UltraTech Cement Ltd,INR,Construction Materials,,,true
+WIPRO,NSE,Wipro Ltd,INR,Information Technology,,,true
+ABB,NSE,ABB India Ltd,INR,Capital Goods,,,true
+ADANIGREEN,NSE,Adani Green Energy Ltd,INR,Power,,,true
+ADANIPOWER,NSE,Adani Power Ltd,INR,Power,,,true
+AMBUJACEM,NSE,Ambuja Cements Ltd,INR,Construction Materials,,,true
+BANKBARODA,NSE,Bank of Baroda,INR,Financial Services,,,true
+BPCL,NSE,Bharat Petroleum Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
+BRITANNIA,NSE,Britannia Industries Ltd,INR,FMCG,,,true
+CANBK,NSE,Canara Bank,INR,Financial Services,,,true
+CGPOWER,NSE,CG Power and Industrial Solutions Ltd,INR,Capital Goods,,,true
+CHOLAFIN,NSE,Cholamandalam Investment and Finance Company Ltd,INR,Financial Services,,,true
+DABUR,NSE,Dabur India Ltd,INR,FMCG,,,true
+DIVISLAB,NSE,Divi's Laboratories Ltd,INR,Healthcare,,,true
+DLF,NSE,DLF Ltd,INR,Realty,,,true
+DMART,NSE,Avenue Supermarts Ltd,INR,Consumer Services,,,true
+GAIL,NSE,GAIL (India) Ltd,INR,Oil Gas & Consumable Fuels,,,true
+GODREJCP,NSE,Godrej Consumer Products Ltd,INR,FMCG,,,true
+HAL,NSE,Hindustan Aeronautics Ltd,INR,Capital Goods,,,true
+HAVELLS,NSE,Havells India Ltd,INR,Consumer Durables,,,true
+HINDZINC,NSE,Hindustan Zinc Ltd,INR,Metals & Mining,,,true
+ICICIGI,NSE,ICICI Lombard General Insurance Company Ltd,INR,Financial Services,,,true
+ICICIPRULI,NSE,ICICI Prudential Life Insurance Company Ltd,INR,Financial Services,,,true
+IOC,NSE,Indian Oil Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
+IRFC,NSE,Indian Railway Finance Corporation Ltd,INR,Financial Services,,,true
+LICI,NSE,Life Insurance Corporation of India,INR,Financial Services,,,true
+LODHA,NSE,Lodha Developers Ltd,INR,Realty,,,true
+LTIM,NSE,LTIMindtree Ltd,INR,Information Technology,,,true
+MOTHERSON,NSE,Samvardhana Motherson International Ltd,INR,Automobile,,,true
+NAUKRI,NSE,Info Edge (India) Ltd,INR,Consumer Services,,,true
+PFC,NSE,Power Finance Corporation Ltd,INR,Financial Services,,,true
+PIDILITIND,NSE,Pidilite Industries Ltd,INR,Chemicals,,,true
+PNB,NSE,Punjab National Bank,INR,Financial Services,,,true
+POLYCAB,NSE,Polycab India Ltd,INR,Capital Goods,,,true
+RECLTD,NSE,REC Ltd,INR,Financial Services,,,true
+SIEMENS,NSE,Siemens Ltd,INR,Capital Goods,,,true
+TATAPOWER,NSE,Tata Power Company Ltd,INR,Power,,,true
+TORNTPHARM,NSE,Torrent Pharmaceuticals Ltd,INR,Healthcare,,,true
+TVSMOTOR,NSE,TVS Motor Company Ltd,INR,Automobile,,,true
+UNITDSPR,NSE,United Spirits Ltd,INR,FMCG,,,true
+VBL,NSE,Varun Beverages Ltd,INR,FMCG,,,true
+VEDL,NSE,Vedanta Ltd,INR,Metals & Mining,,,true
+ZYDUSLIFE,NSE,Zydus Lifesciences Ltd,INR,Healthcare,,,true
+AAPL,NASDAQ,Apple Inc.,USD,Information Technology,,,true
+MSFT,NASDAQ,Microsoft Corporation,USD,Information Technology,,,true
+GOOGL,NASDAQ,Alphabet Inc. (Class A),USD,Communication Services,,,true
+AMZN,NASDAQ,Amazon.com Inc.,USD,Consumer Discretionary,,,true
+NVDA,NASDAQ,NVIDIA Corporation,USD,Information Technology,,,true
+META,NASDAQ,Meta Platforms Inc.,USD,Communication Services,,,true
+TSLA,NASDAQ,Tesla Inc.,USD,Consumer Discretionary,,,true
+JPM,NYSE,JPMorgan Chase & Co.,USD,Financials,,,true
+V,NYSE,Visa Inc.,USD,Financials,,,true
+UNH,NYSE,UnitedHealth Group Inc.,USD,Health Care,,,true
+AVGO,NASDAQ,Broadcom Inc.,USD,Information Technology,,,true
+NFLX,NASDAQ,Netflix Inc.,USD,Communication Services,,,true
+COST,NASDAQ,Costco Wholesale Corporation,USD,Consumer Staples,,,true
+AMD,NASDAQ,Advanced Micro Devices Inc.,USD,Information Technology,,,true
+WMT,NASDAQ,Walmart Inc.,USD,Consumer Staples,,,true
+MA,NYSE,Mastercard Inc.,USD,Financials,,,true
+JNJ,NYSE,Johnson & Johnson,USD,Health Care,,,true
+XOM,NYSE,Exxon Mobil Corporation,USD,Energy,,,true
+ORCL,NYSE,Oracle Corporation,USD,Information Technology,,,true
+KO,NYSE,The Coca-Cola Company,USD,Consumer Staples,,,true

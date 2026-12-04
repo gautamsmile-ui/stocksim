@@ -1,0 +1,91 @@
+# Publishes the GitHub Pages edition of StockSim and refreshes end-of-day prices.
+#
+# - After the Indian close (14:40 UTC = 20:10 IST, Mon–Fri): fetch NSE bhavcopy.
+# - After the U.S. close (23:40 UTC, Mon–Fri): fetch Alpha Vantage daily bars.
+# - On every push to main and on manual "Run workflow": rebuild the site.
+#
+# Optional repository secret: ALPHA_VANTAGE_API_KEY (Settings → Secrets and variables → Actions).
+# Stocks without real data show clearly-labelled demo prices until real data arrives.
+name: Update prices & deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "40 14 * * 1-5"
+    - cron: "40 23 * * 1-5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: sqlite:///data_cache/stocksim.db
+      DATA_CACHE_DIR: data_cache
+      MARKET_DATA_MODE: live
+      ALLOW_DEMO_FALLBACK: "true"
+      ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+      ALPHA_VANTAGE_FULL_HISTORY: "false"
+      HTTP_MAX_RETRIES: "2"
+      # Scheduled runs fetch only the market that just closed (keeps Alpha Vantage within 25 requests/day).
+      INGEST_MARKETS: ${{ github.event.schedule == '40 14 * * 1-5' && 'IN' || github.event.schedule == '40 23 * * 1-5' && 'US' || 'IN,US' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Restore price database
+        uses: actions/cache@v4
+        with:
+          path: backend/data_cache
+          key: stocksim-prices-${{ github.run_id }}
+          restore-keys: stocksim-prices-
+
+      - name: Fetch prices and export data files
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          mkdir -p data_cache
+          python -m app.export_static --out ../frontend/public/data
+          # Raw bhavcopy downloads are already stored in the database; don't keep them in the cache.
+          rm -rf data_cache/nse
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build site
+        working-directory: frontend
+        env:
+          VITE_STATIC: "true"
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          touch dist/.nojekyll
+
+      - name: Publish to gh-pages branch
+        working-directory: frontend/dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Deploy site and prices ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+          echo "Site: https://${GITHUB_REPOSITORY_OWNER}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"
