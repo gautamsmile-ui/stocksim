@@ -9,7 +9,7 @@ import { useAuth } from "../lib/auth";
 
 function Movers({ title, items }: { title: string; items: Stock[] }) {
   return (
-    <div className="card">
+    <div className="card min-w-0">
       <h2 className="mb-3 font-semibold">{title}</h2>
       {!items.length ? <Empty>No data yet.</Empty> : (
         <ul className="divide-y divide-slate-100">
@@ -56,7 +56,7 @@ export default function Dashboard() {
       {data.market_status.data_mode === "demo" && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           {data.market_status.markets.some((m) => m.demo_stocks !== undefined)
-            ? `Demo prices in use for ${data.market_status.markets.map((m) => `${m.demo_stocks ?? 0} ${m.market === "IN" ? "Indian" : "U.S."}`).join(" and ")} stocks: real end-of-day data isn't available for them yet. Stocks marked "Demo prices" are synthetic, not real market data.`
+            ? `${data.market_status.markets.filter((m) => m.demo_stocks).map((m) => `${m.market === "IN" ? "Indian" : "U.S."} stocks`).join(" and ")} currently show demo prices because real end-of-day data isn't available for them yet. Stocks marked "Demo" are synthetic, not real market data.`
             : "Development mode: prices are synthetic demo data, not real market data."}
         </div>
       )}
