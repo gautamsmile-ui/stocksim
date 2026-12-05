@@ -210,3 +210,40 @@ def test_history_payload_is_compact_and_split_into_weekly_and_daily():
     assert p["d0"] == "2020-01-03" and p["dd"][:2] == [0, 7] and p["dd"][3] == 1
     assert p["c"] == [10.5, 11, 20.25, 20.5] and p["n"] == 2
     assert p["o"] == [20, 20] and p["v"] == [7, 8]
+
+
+def test_missed_weekend_session_is_not_a_corporate_action(db, tmp_path):
+    """A Sunday Muhurat session moves every stock's previous close at once: never an action."""
+    stocks = [make_stock(db, f"S{i:02d}", isin=f"INE{i:03d}A01011") for i in range(30)]
+    fri, sun, mon = date(2026, 11, 6), date(2026, 11, 8), date(2026, 11, 9)
+    files = {
+        fri: [row(fri, s.symbol, s.isin, "100", "100") for s in stocks],
+        sun: [row(sun, s.symbol, s.isin, "100", "102") for s in stocks],  # special session
+        mon: [row(mon, s.symbol, s.isin, "102", "103") for s in stocks],
+    }
+    # One genuine 1:2 split on Monday as well.
+    files[mon][0] = row(mon, "S00", "INE000A01011", "51", "52")
+    files[sun][0] = row(sun, "S00", "INE000A01011", "100", "102")
+    prov, idx = providers_for(tmp_path, files, today=date(2026, 11, 10))
+    # Weekend files are fetched, so the session is seen and only the real split is recorded.
+    r = run_ingestion(db, market="IN", providers=Providers(prov, prov, idx), start=fri, end=mon)
+    assert db.query(MarketDay).filter_by(day=sun).one().status == "ok"
+    assert [(a.stock_id, a.ex_date) for a in db.query(CorporateAction)] == [(stocks[0].id, mon)]
+
+    # If the session had been missed, the market-wide jump is ignored, not recorded 30 times.
+    from app.ingestion.corporate_actions import detect_recent, is_marketwide, purge_marketwide_actions
+
+    assert is_marketwide(30, 30) and not is_marketwide(1, 30) and not is_marketwide(3, 2000)
+    db.query(CorporateAction).delete()
+    db.query(StockPrice).filter_by(trade_date=sun).delete()
+    db.query(MarketDay).filter_by(day=sun).update({"status": "holiday"})
+    db.commit()
+    detect_recent(db, [s.id for s in stocks], fri)
+    assert db.query(CorporateAction).count() == 0
+    # Bad rows stored by an older version are purged.
+    for s in stocks:
+        db.add(CorporateAction(stock_id=s.id, ex_date=mon, ratio=Decimal("1.02")))
+    db.add(CorporateAction(stock_id=stocks[0].id, ex_date=fri, ratio=Decimal("0.5")))
+    db.commit()
+    assert purge_marketwide_actions(db) == 30
+    assert db.query(CorporateAction).count() == 1

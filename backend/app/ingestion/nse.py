@@ -132,11 +132,16 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
 
 
 def trading_day_candidates(start: date, end: date) -> list[date]:
-    """Weekdays between start and end inclusive. Holidays are detected by a missing file."""
+    """Every day between start and end inclusive; a missing file means no trading.
+
+    Weekends are included because NSE occasionally trades on them (Budget day,
+    Diwali Muhurat trading, disaster-recovery drills). Skipping such a session
+    would make the next day's reported previous close look like a market-wide
+    corporate action.
+    """
     days, d = [], start
     while d <= end:
-        if d.weekday() < 5:
-            days.append(d)
+        days.append(d)
         d += timedelta(days=1)
     return days
 

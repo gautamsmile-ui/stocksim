@@ -36,7 +36,7 @@ from app import models  # noqa: F401
 from app.cli import DEFAULT_SEED, seed_stocks
 from app.db import Base, get_engine, session_factory
 from app.config import get_settings
-from app.ingestion.corporate_actions import actions_by_stock, adjust_bars
+from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, purge_marketwide_actions
 from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
 from app.ingestion.demo import DemoProvider
 from app.ingestion.nse_discovery import discover_nse_stocks
@@ -255,6 +255,7 @@ def main() -> None:
     history: dict | None = None
     deep_minutes = float(os.environ.get("DEEP_BACKFILL_MINUTES", "30"))
     with session_factory()() as db:
+        purge_marketwide_actions(db)
         if not args.skip_ingest and settings.market_data_mode == "live":
             providers = build_providers(settings)
             markets = [m.strip().upper() for m in os.environ.get("INGEST_MARKETS", "IN,US").split(",") if m.strip()]

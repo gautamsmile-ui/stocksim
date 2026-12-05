@@ -34,6 +34,15 @@ THRESHOLD = Decimal("0.005")  # ignore |ratio - 1| <= 0.5% (rounding, tiny right
 RATIO_Q = Decimal("0.0000000001")
 QTY_Q = Decimal("0.00000001")
 LOOKBACK_DAYS = 60
+# Real corporate actions hit a handful of stocks on a given day. When many stocks
+# "jump" together the cause is a session we did not see (e.g. Muhurat trading),
+# so those ratios are ignored.
+MARKETWIDE_MIN = 10
+MARKETWIDE_SHARE = Decimal("0.05")
+
+
+def is_marketwide(candidates: int, compared: int) -> bool:
+    return candidates > max(MARKETWIDE_MIN, int(compared * MARKETWIDE_SHARE))
 
 
 def action_ratio(prev_close_reported: Decimal | None, last_close: Decimal | None) -> Decimal | None:
@@ -103,10 +112,10 @@ def adjust_holdings(db: Session, stock_id: int, ex_date: date, ratio: Decimal) -
 
 
 def _covered(days: set[date], a: date, b: date) -> bool:
-    """True if every weekday strictly between a and b was checked (traded or holiday)."""
+    """True if every day strictly between a and b was checked (traded or holiday)."""
     d = a + timedelta(days=1)
     while d < b:
-        if d.weekday() < 5 and d not in days:
+        if d not in days:
             return False
         d += timedelta(days=1)
     return True
@@ -121,7 +130,8 @@ def detect_recent(db: Session, stock_ids: Iterable[int], since: date, exchange: 
     checked = {
         d for (d,) in db.execute(select(MarketDay.day).where(MarketDay.exchange == exchange, MarketDay.day >= lo))
     }
-    found = 0
+    candidates: dict[date, list[tuple[int, Decimal]]] = {}
+    compared: dict[date, int] = {}
     for i in range(0, len(ids), 500):
         chunk = ids[i : i + 500]
         rows = db.execute(
@@ -132,11 +142,40 @@ def detect_recent(db: Session, stock_ids: Iterable[int], since: date, exchange: 
         prev = None
         for sid, d, close, prev_close in rows:
             if prev is not None and prev[0] == sid and d >= since and _covered(checked, prev[1], d):
+                compared[d] = compared.get(d, 0) + 1
                 r = action_ratio(prev_close, prev[2])
-                if r is not None and record_action(db, sid, d, r):
-                    found += 1
+                if r is not None:
+                    candidates.setdefault(d, []).append((sid, r))
             prev = (sid, d, close)
+    found = 0
+    for d, cands in candidates.items():
+        if is_marketwide(len(cands), compared.get(d, 0)):
+            log.warning("ignoring %d simultaneous price jumps on %s (missed trading session?)", len(cands), d)
+            continue
+        for sid, r in cands:
+            if record_action(db, sid, d, r):
+                found += 1
     return found
+
+
+def purge_marketwide_actions(db: Session) -> int:
+    """Delete stored 'actions' that hit too many stocks on one day (missed sessions)."""
+    from sqlalchemy import delete, func
+
+    total = db.execute(select(func.count(func.distinct(StockPrice.stock_id)))).scalar_one() or 0
+    limit = max(MARKETWIDE_MIN, int(total * MARKETWIDE_SHARE))
+    bad = [
+        d for d, n in db.execute(
+            select(CorporateAction.ex_date, func.count()).group_by(CorporateAction.ex_date)
+        )
+        if n > limit
+    ]
+    if not bad:
+        return 0
+    n = db.execute(delete(CorporateAction).where(CorporateAction.ex_date.in_(bad))).rowcount or 0
+    db.commit()
+    log.warning("removed %d bogus corporate actions on %d market-wide dates", n, len(bad))
+    return n
 
 
 @dataclass

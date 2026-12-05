@@ -28,7 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.ingestion.corporate_actions import action_ratio, record_action, record_market_days
+from app.ingestion.corporate_actions import action_ratio, is_marketwide, record_action, record_market_days
 from app.ingestion.nse import NSEBhavcopyProvider, parse_bhavcopy
 from app.ingestion.nse_index import NSEIndexProvider, bar_for
 from app.models import Exchange, MarketDay, Stock, StockPrice
@@ -143,11 +143,8 @@ def deep_backfill(
         if time.monotonic() - t0 > budget_seconds:
             res.stopped_by = "time budget"
             break
-        if d.weekday() >= 5:
-            d -= timedelta(days=1)
-            continue
         try:
-            content = provider._download(d)
+            content = provider._download(d)  # weekends too: NSE sometimes holds special sessions
         except Exception as exc:  # network trouble: stop here, the next run retries this day
             res.errors.append(f"{d}: {exc}")
             res.stopped_by = "download error"
@@ -164,6 +161,8 @@ def deep_backfill(
             res.files += 1
             by_isin = {r["isin"]: r for r in rows.values() if r["isin"]}
             out = []
+            candidates: list[tuple[int, date, object]] = []
+            compared = 0
             for s in stocks:
                 row = rows.get(cur_symbol[s.id])
                 if row is not None and issuer[s.id] and row["isin"] and _issuer(row["isin"]) != issuer[s.id]:
@@ -179,9 +178,10 @@ def deep_backfill(
                     issuer[s.id] = issuer[s.id] or _issuer(row["isin"])
                 newer = nxt.get(s.id)
                 if newer is not None:
+                    compared += 1
                     r = action_ratio(newer[1], row["close"])
-                    if r is not None and record_action(db, s.id, newer[0], r):
-                        res.actions += 1
+                    if r is not None:
+                        candidates.append((s.id, newer[0], r))
                 nxt[s.id] = (d, row["prev_close"])
                 out.append(
                     {
@@ -197,6 +197,12 @@ def deep_backfill(
                         "created_at": now,
                     }
                 )
+            if is_marketwide(len(candidates), compared):
+                res.errors.append(f"{d}: {len(candidates)}/{compared} stocks jumped at once; ignored (missed session?)")
+            else:
+                for sid, ex, r in candidates:
+                    if record_action(db, sid, ex, r):
+                        res.actions += 1
             # Indexes: every day in the recent window, one close per week before it.
             week = d.isocalendar()[:2]
             if index_provider and indexes and (d >= daily_cutoff or week not in weeks_with_index):
