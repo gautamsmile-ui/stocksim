@@ -13,7 +13,7 @@ no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 | Auth | Email + password (Argon2id hashing), JWT bearer tokens |
 | Jobs | APScheduler (separate process), plain-Python ingestion service so it can move to cron / Celery beat / a cloud scheduler |
 | Web | React 18 + TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
-| Tests | pytest (59 tests: pricing, orders, valuation, ingestion idempotency, providers, corporate actions, deep backfill, API) |
+| Tests | pytest (60 tests: pricing, orders, valuation, ingestion idempotency, providers, corporate actions, deep backfill, API) |
 | Android | Capacitor 8 wrapper of the static build, built by GitHub Actions |
 
 ```
@@ -198,19 +198,20 @@ Both formats are parsed. The pipeline does the following:
 * Treats a **404 as a market holiday or weekend**, not as an error. Weekends are never requested.
 * Caches past files on disk, because they don't change. The current day's file is never cached.
 * Sends browser-like headers, which NSE requires.
-* Stores NSE's reported **previous close** for every row, and records which days were checked (`market_days`).
+* Records which days were checked (`market_days`).
 
 ### Long-term history and corporate actions
-Raw prices drop sharply on a split, bonus issue or demerger (e.g. HUL's ice-cream demerger) even though
-shareholders lost nothing. NSE's bhavcopy reports each day's previous close *already adjusted* for any
-action taking effect that day, so for two consecutive trading days of a stock
-
-    ratio = reported prev_close(today) / close(yesterday)
-
-is 1.0 normally and e.g. 0.2 on a 1:5 split. Ratios more than 0.5% away from 1 are stored in
-`corporate_actions`. Charts and the history API multiply all earlier prices by the ratio (volumes are divided),
-so a "MAX" chart compares like with like. Open positions held across an ex-date are rescaled (quantity ÷ ratio,
-average cost × ratio) so their value is unchanged, and the day's change uses the reported previous close.
+Raw prices drop sharply on a split or bonus issue even though shareholders lost nothing. NSE's bhavcopy does
+**not** adjust its "previous close" for these, so actions are inferred from the stored closes
+(`app/ingestion/corporate_actions.py`): a gap between two consecutive rows that is within a few percent of a
+standard factor (1/2 for a 1:1 bonus, 2/3 for 1:2, 1/5 or 1/10 for splits, 1/10 for Bajaj Finance's split +
+bonus, ×2…×10 for consolidations) after removing that day's market-wide move, and that persists over the
+following rows, is recorded in `corporate_actions`. Dates where many stocks jump together are ignored, and all
+actions are recomputed on every export. Charts and the history API multiply all earlier prices by the ratio
+(volumes are divided), so a "MAX" chart compares like with like. Open positions held across an ex-date are
+rescaled (quantity ÷ ratio, average cost × ratio) so their value is unchanged, and the day's change uses the
+adjusted previous close. Demergers (e.g. HUL's ice-cream business) don't follow a standard factor and are not
+adjusted; in the weekly history older than two years the ex-date shown is the end of that week.
 
 `app/ingestion/nse_history.py` walks the bhavcopy archive **backwards to 2000**, a time-boxed chunk per run
 (`DEEP_BACKFILL_MINUTES`), resuming from the earliest checked day. It follows renames through the ISIN and

@@ -68,7 +68,7 @@ Each new push builds a new `.aab` with a higher version code (the workflow run n
 > and U.S. stocks and market indexes, without risking a single rupee.
 >
 > • Real end-of-day prices for 1,700+ NSE stocks, plus NIFTY 50, NIFTY Bank, NIFTY IT and more
-> • Long-term charts adjusted for splits, bonuses and demergers
+> • Long-term charts adjusted for splits and bonuses
 > • Buy and sell any amount, even fractions of a share
 > • Track profit and loss, allocation and your full transaction history
 > • Reset your portfolio any time and try a new strategy

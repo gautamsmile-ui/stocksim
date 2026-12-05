@@ -85,7 +85,7 @@ export default function StockDetail() {
             {history.data?.source && (
               <p className="mt-2 text-xs text-slate-400">
                 Source: {history.data.source === "nse_bhavcopy" ? "NSE bhavcopy" : history.data.source === "nse_indices" ? "NSE index closes" : history.data.source === "alpha_vantage" ? "Alpha Vantage" : history.data.source === "demo" ? "simulated prices (not real market data)" : history.data.source}
-                {history.data.source === "nse_bhavcopy" && " · adjusted for splits, bonuses and demergers"}
+                {history.data.source === "nse_bhavcopy" && " · adjusted for splits and bonuses"}
               </p>
             )}
           </div>
