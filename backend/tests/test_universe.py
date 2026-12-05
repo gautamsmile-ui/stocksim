@@ -84,3 +84,22 @@ def test_simulated_prices_are_deterministic_and_reasonable():
     assert 0.5 * 70 < min(closes) and max(closes) < 1.6 * 70
     assert all(x.trade_date.weekday() < 5 for x in a)
     assert all(x.low <= min(x.open, x.close) and x.high >= max(x.open, x.close) for x in a)
+
+
+def test_is_fund():
+    from app.ingestion.nse_discovery import is_fund
+
+    for fund in ["UTIAMC-MIDCAPBETA", "NIPPONAMC - NETFAUTO", "BARODABNP - BBNPPGOLD", "BFAM - LIQUIDBETF", "TATAAML - NETF"]:
+        assert is_fund(fund), fund
+    for company in ["HDFC AMC LIMITED", "FEDERAL-MOGUL GOETZE (IND", "THE RAMCO CEMENTS LIMITED", "BAJAJ AUTO LIMITED", "ICICI PRUDENTIAL AMC LTD"]:
+        assert not is_fund(company), company
+
+
+def test_discovery_deactivates_previously_added_funds(db, tmp_path):
+    fund = make_stock(db, "MIDCAPBETA", company_name="Utiamc-Midcapbeta", sector=None)
+    real = make_stock(db, "FMGOETZE", company_name="Federal-Mogul Goetze (IND", sector=None)
+    d = date(2026, 12, 4)
+    rows = [udiff_row("2026-12-04", "RELIANCE", "INE002A01018", "1", "1", "1", "1340", "100")]
+    res = discover_nse_stocks(db, bhav_provider(tmp_path, {d: rows}), Decimal("100"), as_of=d)
+    db.refresh(fund); db.refresh(real)
+    assert res.deactivated == ["MIDCAPBETA"] and not fund.is_active and real.is_active

@@ -184,6 +184,7 @@ def main() -> None:
                         "eligible": res.eligible,
                         "added": len(res.added),
                         "skipped_funds": res.skipped_funds,
+                        "deactivated_funds": len(res.deactivated),
                         "instrument_types": res.instrument_types,
                     }
                 # Private companies are never fetched: they are always simulated.

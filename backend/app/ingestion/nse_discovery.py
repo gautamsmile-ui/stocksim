@@ -23,8 +23,22 @@ from app.models import Exchange, Stock
 
 log = logging.getLogger(__name__)
 
-FUND_PATTERN = re.compile(r"\bETF\b|BEES\b|\bFUND\b|\bINDEX\b|\bLIQUID\b|\bNIFTY\b|\bSENSEX\b|\bGOLD ?ETF\b", re.I)
 NON_STOCK_TYPES = {"ETF", "MF", "IDX", "BND", "DEB", "GS", "TB", "INVIT", "REIT"}
+
+
+def is_fund(name: str | None) -> bool:
+    """True for ETFs / index / liquid funds, which NSE lists in the EQ series as "<FUND HOUSE> - <SCHEME>".
+
+    Real companies keep a Ltd/Limited suffix ("HDFC AMC LIMITED") and do not use a spaced dash.
+    """
+    if not name:
+        return False
+    n = name.upper()
+    if re.search(r"[A-Z]AMC\b", n):  # NIPPONAMC, UTIAMC, EDELAMC-...
+        return True
+    if re.search(r"\s-\s", n) and not re.search(r"\b(LTD|LIMITED|L)\.?$", n):
+        return True
+    return bool(re.search(r"\bETF\b|\bBEES\b|\bFUND\b|\bINDEX\b|\bLIQUID\b", n))
 
 # Words that are title-cased even when short; other words of <=4 letters are
 # treated as acronyms (HDFC, ITC, NMDC) and kept upper-case.
@@ -66,6 +80,7 @@ class DiscoveryResult:
     added: list[str] = field(default_factory=list)
     instrument_types: dict[str, int] = field(default_factory=dict)
     skipped_funds: int = 0
+    deactivated: list[str] = field(default_factory=list)
 
 
 def discover_nse_stocks(
@@ -99,7 +114,7 @@ def discover_nse_stocks(
             continue
         result.eq_rows += 1
         types[r["instrument_type"] or "?"] += 1
-        if (r["instrument_type"] or "").upper() in NON_STOCK_TYPES or FUND_PATTERN.search(r["name"] or ""):
+        if (r["instrument_type"] or "").upper() in NON_STOCK_TYPES or is_fund(r["name"]):
             result.skipped_funds += 1
             continue
         if r["close"] < min_price or r["volume"] <= 0:
@@ -119,6 +134,13 @@ def discover_nse_stocks(
             )
         )
         result.added.append(r["symbol"])
+    # Funds added before the filter existed: auto-discovered rows have no sector.
+    for stock in db.execute(
+        select(Stock).where(Stock.exchange == Exchange.NSE, Stock.sector.is_(None), Stock.is_active.is_(True))
+    ).scalars():
+        if is_fund(stock.company_name):
+            stock.is_active = False
+            result.deactivated.append(stock.symbol)
     db.commit()
     result.instrument_types = dict(types)
     log.info(
