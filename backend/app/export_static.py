@@ -36,7 +36,7 @@ from app import models  # noqa: F401
 from app.cli import DEFAULT_SEED, seed_stocks
 from app.db import Base, get_engine, session_factory
 from app.config import get_settings
-from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, purge_marketwide_actions
+from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, recompute_actions
 from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
 from app.ingestion.demo import DemoProvider
 from app.ingestion.nse_discovery import discover_nse_stocks
@@ -255,7 +255,6 @@ def main() -> None:
     history: dict | None = None
     deep_minutes = float(os.environ.get("DEEP_BACKFILL_MINUTES", "30"))
     with session_factory()() as db:
-        purge_marketwide_actions(db)
         if not args.skip_ingest and settings.market_data_mode == "live":
             providers = build_providers(settings)
             markets = [m.strip().upper() for m in os.environ.get("INGEST_MARKETS", "IN,US").split(",") if m.strip()]
@@ -312,6 +311,12 @@ def main() -> None:
                         refresh_snapshot(db, i)
                     db.commit()
                     log.info("deep history: %s; thinned %d old daily rows in %.0fs", history, thinned, time.monotonic() - t)
+        added, removed = recompute_actions(db)
+        log.info("corporate actions: %d added, %d removed", added, removed)
+        if added or removed:
+            for (i,) in db.execute(select(Stock.id).where(Stock.exchange == Exchange.NSE)):
+                refresh_snapshot(db, i)
+            db.commit()
         purge_demo_where_real_exists(db)
         if os.environ.get("ALLOW_DEMO_FALLBACK", "true").lower() in {"1", "true", "yes"}:
             filled = demo_fill(db)

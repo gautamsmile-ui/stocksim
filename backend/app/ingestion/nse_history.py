@@ -1,22 +1,18 @@
-"""Deep, resumable NSE history backfill (back to 2000) with corporate-action detection.
+"""Deep, resumable NSE history backfill (back to 2000).
 
 Walks NSE's daily bhavcopy archive *backwards*, one trading day at a time, from
 the earliest day already processed (the "frontier") towards ``start``. Each run
 stops after a time budget and the next run continues where it stopped, so a
 20-year history fills in over a few scheduled runs without hammering NSE.
 
-For every stock it keeps the next-newer row in memory, so each pair of
-consecutive trading days is compared exactly once:
-
-    ratio = prev_close reported on the newer day / close of the older day
-
-and a ratio away from 1.0 is recorded as a corporate action (split, bonus,
-demerger...). Symbol renames are followed through the ISIN, and face-value
-splits (which change the ISIN but keep the symbol) through the symbol; an old
-row whose ISIN belongs to a different issuer is never attached to a stock.
+Symbol renames are followed through the ISIN, and face-value splits (which
+change the ISIN but keep the symbol) through the symbol; an old row whose ISIN
+belongs to a different issuer is never attached to a stock. Splits and bonuses
+are detected afterwards from the stored closes
+(:func:`app.ingestion.corporate_actions.recompute_actions`).
 
 Storage stays small: rows older than ``daily_days`` are thinned to one row per
-week (see :func:`thin_old_rows`) once their corporate actions are known.
+week (see :func:`thin_old_rows`).
 """
 from __future__ import annotations
 
@@ -28,7 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.ingestion.corporate_actions import action_ratio, is_marketwide, record_action, record_market_days
+from app.ingestion.corporate_actions import record_market_days
 from app.ingestion.nse import NSEBhavcopyProvider, parse_bhavcopy
 from app.ingestion.nse_index import NSEIndexProvider, bar_for
 from app.models import Exchange, MarketDay, Stock, StockPrice
@@ -45,7 +41,6 @@ class BackfillResult:
     files: int = 0
     index_files: int = 0
     rows: int = 0
-    actions: int = 0
     done: bool = False
     stopped_by: str = ""
     errors: list[str] = field(default_factory=list)
@@ -57,7 +52,6 @@ class BackfillResult:
             "files": self.files,
             "index_files": self.index_files,
             "rows": self.rows,
-            "actions": self.actions,
             "done": self.done,
             "stopped_by": self.stopped_by,
             "errors": self.errors[-5:],
@@ -114,21 +108,6 @@ def deep_backfill(
         res.done = True
         return res
 
-    # Next-newer known row per stock: (date, reported prev_close).
-    nxt: dict[int, tuple[date, object]] = {}
-    sub = (
-        select(StockPrice.stock_id, func.min(StockPrice.trade_date).label("d"))
-        .where(StockPrice.trade_date >= frontier)
-        .group_by(StockPrice.stock_id)
-        .subquery()
-    )
-    for sid, d, pc in db.execute(
-        select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.prev_close).join(
-            sub, (sub.c.stock_id == StockPrice.stock_id) & (sub.c.d == StockPrice.trade_date)
-        )
-    ):
-        nxt[sid] = (d, pc)
-
     # Identity of each stock as we walk back in time.
     cur_symbol = {s.id: (s.provider_symbol or s.symbol).upper() for s in stocks}
     cur_isin = {s.id: s.isin for s in stocks}
@@ -161,8 +140,6 @@ def deep_backfill(
             res.files += 1
             by_isin = {r["isin"]: r for r in rows.values() if r["isin"]}
             out = []
-            candidates: list[tuple[int, date, object]] = []
-            compared = 0
             for s in stocks:
                 row = rows.get(cur_symbol[s.id])
                 if row is not None and issuer[s.id] and row["isin"] and _issuer(row["isin"]) != issuer[s.id]:
@@ -176,13 +153,6 @@ def deep_backfill(
                 if row["isin"]:
                     cur_isin[s.id] = row["isin"]
                     issuer[s.id] = issuer[s.id] or _issuer(row["isin"])
-                newer = nxt.get(s.id)
-                if newer is not None:
-                    compared += 1
-                    r = action_ratio(newer[1], row["close"])
-                    if r is not None:
-                        candidates.append((s.id, newer[0], r))
-                nxt[s.id] = (d, row["prev_close"])
                 out.append(
                     {
                         "stock_id": s.id,
@@ -197,12 +167,6 @@ def deep_backfill(
                         "created_at": now,
                     }
                 )
-            if is_marketwide(len(candidates), compared):
-                res.errors.append(f"{d}: {len(candidates)}/{compared} stocks jumped at once; ignored (missed session?)")
-            else:
-                for sid, ex, r in candidates:
-                    if record_action(db, sid, ex, r):
-                        res.actions += 1
             # Indexes: every day in the recent window, one close per week before it.
             week = d.isocalendar()[:2]
             if index_provider and indexes and (d >= daily_cutoff or week not in weeks_with_index):
@@ -245,9 +209,7 @@ def deep_backfill(
 def thin_old_rows(db: Session, cutoff: date) -> int:
     """Keep one row per ISO week (the last) for rows older than ``cutoff``.
 
-    Each stock's oldest row is always kept: the next backfill run needs its
-    reported previous close to detect a corporate action on that boundary.
-    Only call this after corporate actions for the range have been detected.
+    Each stock's oldest row is always kept so the history starts where the data does.
     """
     deleted = 0
     ids = [i for (i,) in db.execute(select(StockPrice.stock_id).where(StockPrice.trade_date < cutoff).distinct())]

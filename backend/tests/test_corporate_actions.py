@@ -1,10 +1,11 @@
 """Corporate actions (splits/bonuses/demergers), deep history backfill and adjusted exports."""
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 import httpx
 
-from app.ingestion.corporate_actions import action_ratio, actions_for, adjust_bars
+from app.ingestion.corporate_actions import actions_for, adjust_bars, find_actions, match_factor, recompute_actions
 from app.ingestion.http import CachedHttpClient
 from app.ingestion.nse import NSEBhavcopyProvider
 from app.ingestion.nse_history import current_frontier, deep_backfill, thin_old_rows
@@ -48,13 +49,34 @@ def providers_for(tmp_path, files: dict[date, list[str]], index_files: dict[date
     )
 
 
-def test_action_ratio():
-    assert action_ratio(Decimal("100"), Decimal("100")) is None
-    assert action_ratio(Decimal("100.3"), Decimal("100")) is None  # within 0.5%: noise
-    assert action_ratio(Decimal("200"), Decimal("1000")) == Decimal("0.2")  # 1:5 split
-    assert action_ratio(Decimal("1000"), Decimal("100")) == Decimal("10")  # 10:1 consolidation
-    assert action_ratio(None, Decimal("100")) is None
-    assert action_ratio(Decimal("0.5"), Decimal("1000")) is None  # implausible glitch
+def _series(start: date, closes):
+    return [(start + timedelta(days=i), float(c)) for i, c in enumerate(closes)]
+
+
+def test_match_factor():
+    assert match_factor(0.5, 1) == Fraction(1, 2)  # 1:1 bonus
+    assert match_factor(0.101, 3) == Fraction(1, 10)  # 1:2 split + 4:1 bonus (Bajaj Finance 2025)
+    assert match_factor(0.199, 7) == Fraction(1, 5)  # 1:5 split seen in weekly rows
+    assert match_factor(10.2, 1) == Fraction(10)  # consolidation
+    assert match_factor(0.8, 1) is None  # an ordinary bad day
+    assert match_factor(0.44, 1) is None  # a crash, not close enough to 1/2
+    assert match_factor(0.635, 1) is None  # between 3/5 and 2/3: not an exact factor
+
+
+def test_find_actions_detects_splits_but_not_crashes_or_glitches():
+    d0 = date(2025, 6, 2)
+    flat = [100 + (i % 3) for i in range(20)]
+    series = {
+        1: _series(d0, [9300, 9320, 9331, 938, 945, 950, 940, 948]),  # 1:10 on day 3
+        2: _series(d0, [100, 101, 102, 45, 44, 46, 45, 44]),  # -56% crash
+        3: _series(d0, [100, 101, 102, 51, 101, 102, 103, 101]),  # one bad print
+        4: _series(d0, [200, 202, 201, 202, 101, 100, 102, 101]),  # 1:1 bonus on day 4
+    }
+    found = {(sid, d): r for sid, d, r in find_actions(series)}
+    assert found == {(1, d0 + timedelta(days=3)): Decimal("0.1000000000"), (4, d0 + timedelta(days=4)): Decimal("0.5000000000")}
+    # When the whole market halves at once it is not a corporate action of each stock.
+    market = {i: _series(d0, flat[:5] + [x / 2 for x in flat[5:]]) for i in range(30)}
+    assert find_actions(market) == []
 
 
 def test_adjust_bars_scales_history_before_ex_date():
@@ -86,8 +108,8 @@ def test_daily_ingestion_detects_split_and_rescales_holdings(db, user, tmp_path)
     h = db.query(Holding).filter_by(stock_id=s.id).one()
     cost_before = h.quantity * h.average_cost_points
     assert h.adjusted_through == d2
-    # Day 3: 1:5 split. NSE reports the previous close already adjusted (1010 / 5 = 202).
-    prov, idx = providers_for(tmp_path / "b", {d3: [row(d3, "HUL", "INE030A01028", "202", "210")]})
+    # Day 3: 1:5 split. NSE's previous close is NOT adjusted (still 1010); the close is 210.
+    prov, idx = providers_for(tmp_path / "b", {d3: [row(d3, "HUL", "INE030A01028", "1010", "210")]})
     run = run_ingestion(db, market="IN", providers=Providers(prov, prov, idx), start=d3, end=d3)
     assert "corporate action" in (run.message or "")
     act = db.query(CorporateAction).filter_by(stock_id=s.id).one()
@@ -96,27 +118,12 @@ def test_daily_ingestion_detects_split_and_rescales_holdings(db, user, tmp_path)
     db.refresh(h)
     assert h.quantity == Decimal("50") and h.adjusted_through == d3
     assert abs(h.quantity * h.average_cost_points - cost_before) < Decimal("0.0001")  # value preserved
-    # Day change uses the reported previous close: +3.96%, not -79%.
+    # Day change uses the adjusted previous close (1010 x 0.2): +3.96%, not -79%.
     snap = db.query(DailyMarketSnapshot).filter_by(stock_id=s.id, snapshot_date=d3).one()
     assert snap.previous_close == Decimal("202") and snap.change_percent > 0
     # History API returns adjusted prices.
     hist = market_service.stock_history(db, s, "ALL")
     assert [p.close for p in hist.points] == [Decimal("200.0000"), Decimal("202.0000"), Decimal("210")]
-
-
-def test_detection_skips_pairs_with_unchecked_days(db, tmp_path):
-    s = make_stock(db, "GAP")
-    # Rows exist for Mon and Fri but Tue-Thu were never downloaded: cannot trust the pair.
-    set_prices(db, s, [(date(2026, 11, 30), "100")])
-    from app.ingestion.corporate_actions import detect_recent
-
-    db.add(StockPrice(stock_id=s.id, trade_date=date(2026, 12, 4), open=50, high=50, low=50, close=50, volume=1, prev_close=50, source="t"))
-    db.commit()
-    assert detect_recent(db, [s.id], date(2026, 12, 1)) == 0
-    for d in (date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3)):
-        db.add(MarketDay(exchange="NSE", day=d, status="holiday"))
-    db.commit()
-    assert detect_recent(db, [s.id], date(2026, 12, 1)) == 1
 
 
 def _weekdays(start: date, end: date):
@@ -167,6 +174,7 @@ def test_deep_backfill_walks_back_follows_renames_and_is_resumable(db, tmp_path)
     rows = db.query(StockPrice).filter_by(stock_id=hul.id).order_by(StockPrice.trade_date).all()
     assert rows[0].trade_date == date(2026, 1, 1)  # followed HINDLEVER -> HINDUNILVR via ISIN
     assert all(r.close > 100 for r in rows)  # the unrelated "HINDUNILVR" (price 5) was never used
+    assert recompute_actions(db) == (1, 0)
     acts = actions_for(db, hul.id)
     assert acts == [(split_day, Decimal("0.5"))] or [(d, r.quantize(Decimal("0.0001"))) for d, r in acts] == [
         (split_day, Decimal("0.5000"))
@@ -212,8 +220,8 @@ def test_history_payload_is_compact_and_split_into_weekly_and_daily():
     assert p["o"] == [20, 20] and p["v"] == [7, 8]
 
 
-def test_missed_weekend_session_is_not_a_corporate_action(db, tmp_path):
-    """A Sunday Muhurat session moves every stock's previous close at once: never an action."""
+def test_weekend_session_is_fetched_and_stale_actions_are_removed(db, tmp_path):
+    """A Sunday Muhurat session is stored like any day; only the real split becomes an action."""
     stocks = [make_stock(db, f"S{i:02d}", isin=f"INE{i:03d}A01011") for i in range(30)]
     fri, sun, mon = date(2026, 11, 6), date(2026, 11, 8), date(2026, 11, 9)
     files = {
@@ -221,29 +229,15 @@ def test_missed_weekend_session_is_not_a_corporate_action(db, tmp_path):
         sun: [row(sun, s.symbol, s.isin, "100", "102") for s in stocks],  # special session
         mon: [row(mon, s.symbol, s.isin, "102", "103") for s in stocks],
     }
-    # One genuine 1:2 split on Monday as well.
-    files[mon][0] = row(mon, "S00", "INE000A01011", "51", "52")
-    files[sun][0] = row(sun, "S00", "INE000A01011", "100", "102")
+    files[mon][0] = row(mon, "S00", "INE000A01011", "102", "52")  # 1:2 split on Monday
     prov, idx = providers_for(tmp_path, files, today=date(2026, 11, 10))
-    # Weekend files are fetched, so the session is seen and only the real split is recorded.
-    r = run_ingestion(db, market="IN", providers=Providers(prov, prov, idx), start=fri, end=mon)
+    run_ingestion(db, market="IN", providers=Providers(prov, prov, idx), start=fri, end=mon)
     assert db.query(MarketDay).filter_by(day=sun).one().status == "ok"
-    assert [(a.stock_id, a.ex_date) for a in db.query(CorporateAction)] == [(stocks[0].id, mon)]
+    assert [(a.stock_id, a.ex_date, a.ratio) for a in db.query(CorporateAction)] == [(stocks[0].id, mon, Decimal("0.5"))]
 
-    # If the session had been missed, the market-wide jump is ignored, not recorded 30 times.
-    from app.ingestion.corporate_actions import detect_recent, is_marketwide, purge_marketwide_actions
-
-    assert is_marketwide(30, 30) and not is_marketwide(1, 30) and not is_marketwide(3, 2000)
-    db.query(CorporateAction).delete()
-    db.query(StockPrice).filter_by(trade_date=sun).delete()
-    db.query(MarketDay).filter_by(day=sun).update({"status": "holiday"})
-    db.commit()
-    detect_recent(db, [s.id for s in stocks], fri)
-    assert db.query(CorporateAction).count() == 0
-    # Bad rows stored by an older version are purged.
-    for s in stocks:
+    # Bad actions stored by an older version are removed on the next recompute.
+    for s in stocks[1:]:
         db.add(CorporateAction(stock_id=s.id, ex_date=mon, ratio=Decimal("1.02")))
-    db.add(CorporateAction(stock_id=stocks[0].id, ex_date=fri, ratio=Decimal("0.5")))
     db.commit()
-    assert purge_marketwide_actions(db) == 30
+    assert recompute_actions(db) == (0, 29)
     assert db.query(CorporateAction).count() == 1

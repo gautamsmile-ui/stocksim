@@ -1,58 +1,160 @@
-"""Corporate actions: detection from exchange data and history adjustment.
+"""Corporate actions: detection from price history and history adjustment.
 
-Splits, bonus issues, demergers and rights issues make the raw price fall
-overnight without anyone losing money (HUL's ice-cream demerger, a 1:5 split...).
-Charted naively, the "all time" view then shows a crash that never happened.
+Splits, bonus issues and consolidations make the raw price jump overnight
+without anyone gaining or losing money (a 1:1 bonus halves the price, a 1:10
+split divides it by ten). Charted naively, the "all time" view then shows
+crashes that never happened.
 
-NSE's bhavcopy reports, for every stock and day, the *previous close adjusted
-for any corporate action effective that day*. So for two consecutive trading
-days of a stock
+NSE's bhavcopy does *not* adjust its "previous close" for these events, and its
+corporate-action feeds are not reachable from CI, so actions are inferred from
+the stored closes: a gap between two consecutive rows whose size is very close
+to a standard split/bonus factor (1/2, 1/5, 1/10, 2/3...) after removing that
+day's market-wide move, and which persists over the following rows, is treated
+as an action. A real 50% one-day crash is rare and almost never lands within a
+few percent of an exact factor; a whole market falling together (2008, March
+2020) is cancelled out by the market adjustment, and dates where many stocks
+"jump" at once are ignored altogether.
 
-    ratio = prev_close(today, as reported) / close(yesterday, as traded)
-
-is 1.0 on a normal day and e.g. 0.2 on a 1:5 split. Every price before the
-ex-date is multiplied by the ratio (and volume divided by it) to get a history
-that is comparable with today's price. Ordinary dividends are not adjusted by
-NSE and are ignored here, as most charting sites do.
+Every price before the ex-date is multiplied by the ratio (and volume divided
+by it). Ordinary dividends are not adjusted, as on most charting sites.
+Demergers are not standard factors and are not detected.
 """
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+import math
+import statistics
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import CorporateAction, Holding, MarketDay, Portfolio, StockPrice
+from app.models import CorporateAction, Exchange, Holding, MarketDay, Portfolio, Stock, StockPrice
 
 log = logging.getLogger(__name__)
 
-THRESHOLD = Decimal("0.005")  # ignore |ratio - 1| <= 0.5% (rounding, tiny rights issues)
 RATIO_Q = Decimal("0.0000000001")
 QTY_Q = Decimal("0.00000001")
-LOOKBACK_DAYS = 60
+# Price factors of common Indian corporate actions:
+#   bonus a:b -> b/(a+b)   (1:1 -> 1/2, 1:2 -> 2/3, 2:3 -> 3/5, 4:1 -> 1/5)
+#   split     -> new FV / old FV (10 -> 2: 1/5, 10 -> 1: 1/10, 5 -> 2: 2/5)
+#   both      -> product (Bajaj Finance 2025: 1:2 split + 4:1 bonus = 1/10)
+DOWN_FACTORS = tuple(
+    Fraction(*f)
+    for f in [(1, 2), (2, 3), (3, 5), (1, 3), (2, 5), (1, 4), (1, 5), (1, 6), (1, 8), (1, 10), (1, 20), (1, 25), (1, 50), (1, 100)]
+)
+UP_FACTORS = tuple(Fraction(n) for n in (2, 3, 4, 5, 10))  # consolidations (reverse splits)
+MAX_DOWN = 0.70  # smaller drops than -30% are left alone: real moves of that size are common
+MIN_UP = 1.9
+DAILY_TOL = 0.06  # |ln(observed / factor)| for consecutive trading days (ex-day moves are small)
+WEEKLY_TOL = 0.12  # rows a week apart (thinned old history) move more
+CLOSE_FACTORS = {Fraction(2, 3), Fraction(3, 5)}  # near each other and near ordinary crashes: stricter
+PERSIST = 5  # rows on each side whose medians must confirm the jump
 # Real corporate actions hit a handful of stocks on a given day. When many stocks
-# "jump" together the cause is a session we did not see (e.g. Muhurat trading),
-# so those ratios are ignored.
+# "jump" together the cause is market-wide (a missed session, a crash), not an action.
 MARKETWIDE_MIN = 10
-MARKETWIDE_SHARE = Decimal("0.05")
+MARKETWIDE_SHARE = 0.01
+MARKET_MIN_STOCKS = 20
 
 
 def is_marketwide(candidates: int, compared: int) -> bool:
     return candidates > max(MARKETWIDE_MIN, int(compared * MARKETWIDE_SHARE))
 
 
-def action_ratio(prev_close_reported: Decimal | None, last_close: Decimal | None) -> Decimal | None:
-    """Ratio for a corporate action, or None if the two closes agree."""
-    if not prev_close_reported or not last_close or prev_close_reported <= 0 or last_close <= 0:
+def _median(xs: Sequence[float]) -> float:
+    s = sorted(xs)
+    return s[len(s) // 2]
+
+
+def match_factor(observed: float, gap_days: int) -> Fraction | None:
+    """The standard factor an observed close ratio corresponds to, if any."""
+    if observed <= 0 or MAX_DOWN < observed < MIN_UP:
         return None
-    r = prev_close_reported / last_close
-    if abs(r - 1) <= THRESHOLD or not (Decimal("0.01") <= r <= 100):
-        return None  # no action, or an implausible value from a data glitch
-    return r.quantize(RATIO_Q, ROUND_HALF_UP)
+    f = min(DOWN_FACTORS if observed < 1 else UP_FACTORS, key=lambda f: abs(math.log(observed / f)))
+    tol = DAILY_TOL if gap_days <= 5 else WEEKLY_TOL
+    if f in CLOSE_FACTORS:
+        tol /= 2
+    return f if abs(math.log(observed / f)) <= tol else None
+
+
+def find_actions(series: dict[int, Sequence[tuple[date, float]]]) -> list[tuple[int, date, Decimal]]:
+    """Detect (stock_id, ex_date, ratio) from per-stock (date, close) series sorted by date."""
+    moves: dict[date, list[float]] = {}
+    for rows in series.values():
+        for (_, a), (d, b) in zip(rows, rows[1:]):
+            if a > 0 and b > 0:
+                moves.setdefault(d, []).append(b / a)
+    market = {d: statistics.median(v) for d, v in moves.items() if len(v) >= MARKET_MIN_STOCKS}
+
+    by_day: dict[date, list[tuple[int, Decimal]]] = {}
+    for sid, rows in series.items():
+        closes = [c for _, c in rows]
+        for i in range(1, len(rows)):
+            (d0, a), (d, b) = rows[i - 1], rows[i]
+            if a <= 0 or b <= 0:
+                continue
+            f = match_factor(b / a / market.get(d, 1.0), (d - d0).days)
+            if f is None:
+                continue
+            pre = _median(closes[max(0, i - PERSIST) : i])
+            post = _median(closes[i : i + PERSIST])
+            tol = (DAILY_TOL if (d - d0).days <= 5 else WEEKLY_TOL) + 0.10
+            if pre <= 0 or post <= 0 or abs(math.log(post / pre / f)) > tol:
+                continue  # a one-day glitch, or the price did not stay at the new level
+            ratio = (Decimal(f.numerator) / Decimal(f.denominator)).quantize(RATIO_Q, ROUND_HALF_UP)
+            by_day.setdefault(d, []).append((sid, ratio))
+
+    out: list[tuple[int, date, Decimal]] = []
+    for d, found in sorted(by_day.items()):
+        if is_marketwide(len(found), len(moves.get(d, []))):
+            log.warning("ignoring %d simultaneous price jumps on %s", len(found), d)
+            continue
+        out.extend((sid, d, r) for sid, r in found)
+    return out
+
+
+def recompute_actions(db: Session, exchange: Exchange = Exchange.NSE) -> tuple[int, int]:
+    """Re-detect all actions for an exchange from stored prices; returns (added, removed).
+
+    New actions also rescale open positions held across the ex-date.
+    """
+    series: dict[int, list[tuple[date, float]]] = {}
+    q = (
+        select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.close)
+        .join(Stock, Stock.id == StockPrice.stock_id)
+        .where(Stock.exchange == exchange, StockPrice.source != "demo")
+        .order_by(StockPrice.stock_id, StockPrice.trade_date)
+    )
+    for sid, d, c in db.execute(q):
+        series.setdefault(sid, []).append((d, float(c)))
+    found = {(sid, d): r for sid, d, r in find_actions(series)}
+
+    existing = {
+        (sid, d): (aid, r)
+        for aid, sid, d, r in db.execute(
+            select(CorporateAction.id, CorporateAction.stock_id, CorporateAction.ex_date, CorporateAction.ratio)
+            .join(Stock, Stock.id == CorporateAction.stock_id)
+            .where(Stock.exchange == exchange)
+        )
+    }
+    stale = [aid for key, (aid, r) in existing.items() if found.get(key) != r]
+    for i in range(0, len(stale), 900):
+        db.execute(delete(CorporateAction).where(CorporateAction.id.in_(stale[i : i + 900])))
+    db.flush()
+    added = 0
+    for (sid, d), r in sorted(found.items(), key=lambda kv: kv[0][1]):
+        if existing.get((sid, d), (None, None))[1] == r:
+            continue
+        record_action(db, sid, d, r)
+        added += 1
+    db.commit()
+    if added or stale:
+        log.info("corporate actions for %s: %d added, %d removed", exchange.value, added, len(stale))
+    return added, len(stale)
 
 
 def _insert_for(session: Session):
@@ -108,73 +210,6 @@ def adjust_holdings(db: Session, stock_id: int, ex_date: date, ratio: Decimal) -
         h.adjusted_through = ex_date
         h.updated_at = datetime.now(timezone.utc)
         n += 1
-    return n
-
-
-def _covered(days: set[date], a: date, b: date) -> bool:
-    """True if every day strictly between a and b was checked (traded or holiday)."""
-    d = a + timedelta(days=1)
-    while d < b:
-        if d not in days:
-            return False
-        d += timedelta(days=1)
-    return True
-
-
-def detect_recent(db: Session, stock_ids: Iterable[int], since: date, exchange: str = "NSE") -> int:
-    """Find actions with ex-date >= ``since`` from consecutive stored rows."""
-    ids = list(stock_ids)
-    if not ids:
-        return 0
-    lo = since - timedelta(days=LOOKBACK_DAYS)
-    checked = {
-        d for (d,) in db.execute(select(MarketDay.day).where(MarketDay.exchange == exchange, MarketDay.day >= lo))
-    }
-    candidates: dict[date, list[tuple[int, Decimal]]] = {}
-    compared: dict[date, int] = {}
-    for i in range(0, len(ids), 500):
-        chunk = ids[i : i + 500]
-        rows = db.execute(
-            select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.close, StockPrice.prev_close)
-            .where(StockPrice.stock_id.in_(chunk), StockPrice.trade_date >= lo)
-            .order_by(StockPrice.stock_id, StockPrice.trade_date)
-        ).all()
-        prev = None
-        for sid, d, close, prev_close in rows:
-            if prev is not None and prev[0] == sid and d >= since and _covered(checked, prev[1], d):
-                compared[d] = compared.get(d, 0) + 1
-                r = action_ratio(prev_close, prev[2])
-                if r is not None:
-                    candidates.setdefault(d, []).append((sid, r))
-            prev = (sid, d, close)
-    found = 0
-    for d, cands in candidates.items():
-        if is_marketwide(len(cands), compared.get(d, 0)):
-            log.warning("ignoring %d simultaneous price jumps on %s (missed trading session?)", len(cands), d)
-            continue
-        for sid, r in cands:
-            if record_action(db, sid, d, r):
-                found += 1
-    return found
-
-
-def purge_marketwide_actions(db: Session) -> int:
-    """Delete stored 'actions' that hit too many stocks on one day (missed sessions)."""
-    from sqlalchemy import delete, func
-
-    total = db.execute(select(func.count(func.distinct(StockPrice.stock_id)))).scalar_one() or 0
-    limit = max(MARKETWIDE_MIN, int(total * MARKETWIDE_SHARE))
-    bad = [
-        d for d, n in db.execute(
-            select(CorporateAction.ex_date, func.count()).group_by(CorporateAction.ex_date)
-        )
-        if n > limit
-    ]
-    if not bad:
-        return 0
-    n = db.execute(delete(CorporateAction).where(CorporateAction.ex_date.in_(bad))).rowcount or 0
-    db.commit()
-    log.warning("removed %d bogus corporate actions on %d market-wide dates", n, len(bad))
     return n
 
 

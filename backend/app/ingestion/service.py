@@ -23,8 +23,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.ingestion.base import DailyBar, FetchResult, PriceProvider
-from app.ingestion.corporate_actions import detect_recent, record_market_days
-from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, IngestionRun, Stock, StockPrice
+from app.ingestion.corporate_actions import recompute_actions, record_market_days
+from app.models import US_EXCHANGES, CorporateAction, DailyMarketSnapshot, Exchange, IngestionRun, Stock, StockPrice
 
 log = logging.getLogger(__name__)
 
@@ -117,9 +117,8 @@ def refresh_snapshot(session: Session, stock_id: int) -> DailyMarketSnapshot | N
     """Upsert the snapshot for the stock's latest trading date from stored prices.
 
     If no new trading day was ingested, this simply re-derives the same snapshot,
-    so the latest available close is retained. The day change uses the previous
-    close reported by the exchange when available, so a split day shows the real
-    move instead of a fake crash.
+    so the latest available close is retained. On the ex-date of a split or bonus
+    the previous close is adjusted, so the day shows the real move, not a crash.
     """
     last_two = session.execute(
         select(StockPrice.trade_date, StockPrice.close, StockPrice.prev_close)
@@ -130,7 +129,12 @@ def refresh_snapshot(session: Session, stock_id: int) -> DailyMarketSnapshot | N
     if not last_two:
         return None
     latest_date, latest_close, reported_prev = last_two[0]
-    prev_close = reported_prev if reported_prev else (last_two[1][1] if len(last_two) > 1 else None)
+    prev_close = last_two[1][1] if len(last_two) > 1 else reported_prev
+    ratio = session.execute(
+        select(CorporateAction.ratio).where(CorporateAction.stock_id == stock_id, CorporateAction.ex_date == latest_date)
+    ).scalar_one_or_none()
+    if prev_close is not None and ratio is not None:
+        prev_close = (prev_close * ratio).quantize(Decimal("0.0001"), ROUND_HALF_UP)
     change = pct = None
     if prev_close is not None:
         change = (latest_close - prev_close).quantize(Decimal("0.0001"), ROUND_HALF_UP)
@@ -258,10 +262,12 @@ def run_ingestion(
                     ok += 1
             if exchanges == (Exchange.NSE,):
                 try:
-                    with session.begin_nested():
-                        n = detect_recent(session, [s.id for s in stocks], g_start)
+                    session.commit()
+                    n, _ = recompute_actions(session)
                     if n:
-                        notes.append(f"{n} corporate action(s) detected (splits/bonuses/demergers)")
+                        for stock in stocks:
+                            refresh_snapshot(session, stock.id)
+                        notes.append(f"{n} corporate action(s) detected (splits/bonuses)")
                 except Exception:
                     log.exception("corporate action detection failed")
             session.commit()
