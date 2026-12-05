@@ -95,7 +95,7 @@ export default function HeaderSearch({ className = "" }: { className?: string })
       <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 text-[10px] text-slate-400 lg:block">/</kbd>
 
       {showPanel && (
-        <div id="header-search-results" role="listbox" className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div id="header-search-results" role="listbox" className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-lg">
           {results.length === 0 ? (
             <div className="px-4 py-3 text-sm text-slate-500">
               {isFetching || text.trim() !== term ? "Searching…" : `No stocks match “${text.trim()}”.`}

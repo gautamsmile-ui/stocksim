@@ -6,10 +6,13 @@ import { date, percent, points, qty, signedPoints, stockPath, tone } from "../li
 import { Empty, ErrorBox, ExchangeBadge, Pagination, Spinner, StatCard } from "../components/ui";
 import AllocationChart from "../components/AllocationChart";
 import TransactionsTable from "../components/TransactionsTable";
+import SellDialog from "../components/SellDialog";
+import type { Holding } from "../lib/types";
 
 export default function Portfolio() {
   const [page, setPage] = useState(1);
   const [type, setType] = useState("");
+  const [selling, setSelling] = useState<Holding | null>(null);
   const pf = useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio });
   const txns = useQuery({
     queryKey: ["transactions", page, type],
@@ -26,8 +29,9 @@ export default function Portfolio() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Portfolio</h1>
-        <p className="text-sm text-slate-500">Simulated holdings valued at the latest daily close. Virtual points — not real money.</p>
+        <p className="text-sm text-slate-500">Simulated holdings valued at the latest daily close. Virtual points — not real money. Tap <b>Sell</b> on a holding to turn it back into points.</p>
       </div>
+      {selling && <SellDialog holding={selling} available={p.available_points} onClose={() => setSelling(null)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Total value" value={points(p.total_value_points)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} overall</span>} />
@@ -47,15 +51,19 @@ export default function Portfolio() {
                   <tr>
                     <th className="th">Stock</th><th className="th text-right">Qty</th><th className="th text-right">Avg cost</th>
                     <th className="th text-right">Last close</th><th className="th text-right">Value</th><th className="th text-right">Unrealized P/L</th>
-                    <th className="th text-right">Day</th><th className="th text-right">Alloc.</th>
+                    <th className="th hidden text-right xl:table-cell">Day</th><th className="th hidden text-right xl:table-cell">Alloc.</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {p.holdings.map((h) => (
                     <tr key={h.stock_id} className="hover:bg-slate-50">
                       <td className="td">
-                        <Link to={stockPath(h.exchange, h.symbol)} className="flex items-center gap-2 font-medium text-brand-700 hover:underline">{h.symbol}<ExchangeBadge exchange={h.exchange} /></Link>
-                        <div className="max-w-[10rem] truncate text-xs text-slate-500">{h.company_name}</div>
+                        <div className="flex items-center gap-2">
+                          <Link to={stockPath(h.exchange, h.symbol)} className="flex items-center gap-2 font-medium text-brand-700 hover:underline">{h.symbol}<ExchangeBadge exchange={h.exchange} /></Link>
+                          <button className="ml-auto rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                            onClick={() => setSelling(h)} aria-label={`Sell ${h.symbol}`}>Sell</button>
+                        </div>
+                        <div className="max-w-[12rem] truncate text-xs text-slate-500">{h.company_name}</div>
                       </td>
                       <td className="td text-right tabular-nums">{qty(h.quantity)}</td>
                       <td className="td text-right tabular-nums">{points(h.average_cost_points)}</td>
@@ -64,8 +72,8 @@ export default function Portfolio() {
                       <td className={`td text-right tabular-nums ${tone(h.unrealized_pnl_points)}`}>
                         {signedPoints(h.unrealized_pnl_points)}<div className="text-xs">{percent(h.unrealized_pnl_percent)}</div>
                       </td>
-                      <td className={`td text-right tabular-nums ${tone(h.day_change_points)}`}>{signedPoints(h.day_change_points)}</td>
-                      <td className="td text-right tabular-nums">{Number(h.allocation_percent).toFixed(1)}%</td>
+                      <td className={`td hidden text-right tabular-nums xl:table-cell ${tone(h.day_change_points)}`}>{signedPoints(h.day_change_points)}</td>
+                      <td className="td hidden text-right tabular-nums xl:table-cell">{Number(h.allocation_percent).toFixed(1)}%</td>
                     </tr>
                   ))}
                 </tbody>

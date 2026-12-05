@@ -1,6 +1,8 @@
 # StockSim — points-based stock investing simulator
 
-Practise investing in **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** stocks with **100,000 virtual points**.
+Practise investing in **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** stocks and **market indexes** (NIFTY 50,
+SENSEX, NASDAQ, KOSPI and more) with **100,000 virtual points**. Runs on the web and as an **Android app**
+(see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.
 Prices are **end-of-day closes**, refreshed once per trading day. This is a simulation: there are no payments,
 no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 
@@ -11,7 +13,8 @@ no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 | Auth | Email + password (Argon2id hashing), JWT bearer tokens |
 | Jobs | APScheduler (separate process), plain-Python ingestion service so it can move to cron / Celery beat / a cloud scheduler |
 | Web | React 18 + TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
-| Tests | pytest (45 tests: pricing, orders, valuation, ingestion idempotency, providers, API) |
+| Tests | pytest (59 tests: pricing, orders, valuation, ingestion idempotency, providers, corporate actions, deep backfill, API) |
+| Android | Capacitor 8 wrapper of the static build, built by GitHub Actions |
 
 ```
 stocksim/
@@ -26,13 +29,16 @@ stocksim/
 │   │   ├── routers/          auth, stocks/market, portfolio, admin
 │   │   ├── services/         auth, market reads, portfolio accounting (buy/sell/valuation/reset)
 │   │   ├── repositories/     query helpers (latest snapshot, history…)
-│   │   ├── ingestion/        nse.py, alphavantage.py, demo.py, http.py (retry+cache), service.py (orchestration)
+│   │   ├── ingestion/        nse.py, nse_index.py, nse_history.py (deep backfill), corporate_actions.py,
+│   │   │                     alphavantage.py, demo.py, http.py (retry+cache), service.py (orchestration)
 │   │   ├── scheduler.py      APScheduler entry point
 │   │   └── cli.py            seed-stocks / backfill / ingest / make-admin
-│   ├── alembic/              migrations (0001 schema, 0002 immutable-ledger trigger)
+│   ├── alembic/              migrations (0001 schema, 0002 immutable-ledger trigger, 0003 simulation, 0004 corporate actions + indexes)
 │   ├── seed/stocks.csv       stock universe (edit to add symbols)
 │   └── tests/
+├── docs/ANDROID.md           installing the APK, signing, publishing on Google Play
 └── frontend/                 React app (pages: Login, Dashboard, Markets, Stock detail, Portfolio, Settings)
+    └── android/              Capacitor Android project
 ```
 
 ---
@@ -192,6 +198,32 @@ Both formats are parsed. The pipeline does the following:
 * Treats a **404 as a market holiday or weekend**, not as an error. Weekends are never requested.
 * Caches past files on disk, because they don't change. The current day's file is never cached.
 * Sends browser-like headers, which NSE requires.
+* Stores NSE's reported **previous close** for every row, and records which days were checked (`market_days`).
+
+### Long-term history and corporate actions
+Raw prices drop sharply on a split, bonus issue or demerger (e.g. HUL's ice-cream demerger) even though
+shareholders lost nothing. NSE's bhavcopy reports each day's previous close *already adjusted* for any
+action taking effect that day, so for two consecutive trading days of a stock
+
+    ratio = reported prev_close(today) / close(yesterday)
+
+is 1.0 normally and e.g. 0.2 on a 1:5 split. Ratios more than 0.5% away from 1 are stored in
+`corporate_actions`. Charts and the history API multiply all earlier prices by the ratio (volumes are divided),
+so a "MAX" chart compares like with like. Open positions held across an ex-date are rescaled (quantity ÷ ratio,
+average cost × ratio) so their value is unchanged, and the day's change uses the reported previous close.
+
+`app/ingestion/nse_history.py` walks the bhavcopy archive **backwards to 2000**, a time-boxed chunk per run
+(`DEEP_BACKFILL_MINUTES`), resuming from the earliest checked day. It follows renames through the ISIN and
+ISIN changes (face-value splits) through the symbol, and never attaches an old row whose ISIN belongs to a
+different issuer. The static export keeps daily rows for two years and one close per week before that.
+
+### Indexes
+NSE indexes (NIFTY 50, Next 50, Bank, IT, 500, Midcap 100, Smallcap 100, Auto, Pharma, FMCG, Metal) come from
+NSE's daily `ind_close_all_DDMMYYYY.csv`, matched by name including old names (`CNX Nifty`...). SENSEX is a BSE
+index without a comparable free archive; it is **estimated** as NIFTY 50 × 3.28 and labelled as such.
+International indexes (KOSPI, KOSDAQ, NASDAQ Composite, NASDAQ-100, S&P 500, Dow, Russell 2000, Nikkei, Hang Seng,
+Shanghai, FTSE 100, DAX, CAC 40, Euro Stoxx 50, ASX 200, TSX, Bovespa) are simulated. Indexes are tradable like an
+index fund: one unit costs the index level in points.
 
 ### U.S. — Alpha Vantage `TIME_SERIES_DAILY`
 * Requests are spaced at least `ALPHA_VANTAGE_MIN_INTERVAL_SECONDS` apart. The per-day request budget is tracked on disk, and remaining symbols are skipped with a logged error once it runs out.
@@ -234,12 +266,13 @@ display symbol. Then backfill the new symbols:
 python -m app.cli backfill --symbols NEWSYM
 ```
 
-**Universe.** The seed file holds 94 curated NSE large caps, about 290 U.S. stocks (mega caps down to niche
-names) and 24 private companies (Anthropic, OpenAI, SpaceX, Stripe…, exchange `PRIVATE`). With
+**Universe.** The seed file holds 94 curated NSE large caps, about 320 U.S. stocks and ADRs (mega caps down to
+niche names) and 29 indexes. The private companies of earlier versions are retired (`is_active=false`); the
+static app closes any open position in a retired stock at its last price. With
 `NSE_AUTO_DISCOVER=true` (on in the GitHub workflow), every NSE equity in the EQ series that trades at or above
 `NSE_AUTO_MIN_PRICE` (₹100) is added automatically from the bhavcopy, with a year of history. ETFs and funds are skipped.
 
-**Simulated prices.** Private companies, and in the GitHub edition all U.S. stocks, use the deterministic
+**Simulated prices.** International indexes, and in the GitHub edition all U.S. stocks, use the deterministic
 simulator in `app/ingestion/demo.py`. It runs a mean-reverting random walk anchored to each stock's
 `reference_price`, scaled by its `sim_volatility`, with roughly yearly 8–15% crash days and occasional jumps.
 These prices are labelled "Simulated" everywhere in the app. Index membership changes over time, so review the list periodically. For example, the Tata Motors
@@ -277,6 +310,7 @@ demerger produced `TMPV` and `TMCV`, and Zomato is now `ETERNAL`.
 * `users.is_admin`
 * `portfolios.is_active` and `portfolios.archived_at`
 * `stocks.isin` and `stocks.provider_symbol`
+* `stock_prices.prev_close`, `market_days`, `corporate_actions` and `holdings.adjusted_through`
 * `transactions.commission_points` and `transactions.realized_pnl_points`
 
 See `backend/app/models.py` and `backend/alembic/versions/`.

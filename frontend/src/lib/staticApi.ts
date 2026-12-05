@@ -47,19 +47,23 @@ const mulQ4 = (a: bigint, b: bigint) => roundDiv(a * b, 1_000_000_000_000n) * 10
 const pct = (num: bigint, den: bigint): string | null => (den === 0n ? null : fmt(roundDiv(num * 100n * 100n, den) * 1_000_000n, 2));
 
 // ------------------------------------------------------------------ market data files
-const BASE = import.meta.env.BASE_URL;
-interface RawStock extends Stock { source: string | null }
+// The web build reads data next to the page; the Android app reads the published site's data.
+const DATA_URL: string = import.meta.env.VITE_DATA_URL || `${import.meta.env.BASE_URL}data/`;
+interface RawStock extends Stock { source: string | null; actions?: [string, string][] }
+interface Retired { exchange: string; symbol: string; company_name: string; last_close: string; date: string }
 interface Meta { generated_at: string; data_mode: string; markets: MarketStatus["markets"] }
 let stocksP: Promise<RawStock[]> | null = null;
 let metaP: Promise<Meta> | null = null;
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}data/${path}`, { cache: "no-cache" });
+  const res = await fetch(`${DATA_URL}${path}`, { cache: "no-cache" });
   if (!res.ok) throw new ApiError(res.status, res.status === 404 ? "Not found" : `Could not load ${path}`);
   return res.json();
 }
 const allStocks = () => (stocksP ??= getJson<RawStock[]>("stocks.json").catch((e) => { stocksP = null; throw e; }));
 const meta = () => (metaP ??= getJson<Meta>("meta.json").catch((e) => { metaP = null; throw e; }));
+let retiredP: Promise<Retired[]> | null = null;
+const retired = () => (retiredP ??= getJson<Retired[]>("retired.json").catch(() => []));
 const keyOf = (s: { exchange: string; symbol: string }) => `${s.exchange}:${s.symbol}`;
 
 async function stockByKey(): Promise<Map<string, RawStock>> {
@@ -74,7 +78,8 @@ async function stockById(id: number): Promise<RawStock> {
 // ------------------------------------------------------------------ local storage model
 interface LUser { id: string; email: string; display_name: string; salt: string; hash: string; created_at: string }
 interface LPortfolio { id: number; name: string; starting: string; current: string; is_active: boolean; archived_at: string | null; created_at: string }
-interface LHolding { portfolio_id: number; key: string; qty: string; avg: string; created_at: string; updated_at: string }
+// asof: latest price date the position reflects; later corporate actions rescale it.
+interface LHolding { portfolio_id: number; key: string; qty: string; avg: string; created_at: string; updated_at: string; asof?: string }
 interface LTxn {
   id: number; portfolio_id: number; key: string; type: "BUY" | "SELL"; qty: string; price: string; total: string;
   commission: string; balance_after: string; realized: string | null; executed_at: string; data_date: string;
@@ -113,6 +118,60 @@ function userData(): { d: LData; p: LPortfolio; commit: () => void } {
   if (!p) { p = newPortfolio(d); save(dataKey(u.id), d); }
   return { d, p, commit: () => save(dataKey(u.id), d) };
 }
+/**
+ * Bring the active portfolio up to date with the latest market data:
+ *  - splits / bonuses / demergers: rescale quantity and average cost so the
+ *    position keeps its value (10 shares at 1,000 become 50 at 200 after a 1:5 split);
+ *  - stocks removed from the app: close the position at its last price and
+ *    credit the points back.
+ */
+async function syncData(): Promise<{ d: LData; p: LPortfolio; commit: () => void }> {
+  const ud = userData();
+  const { d, p } = ud;
+  const mine = d.holdings.filter((h) => h.portfolio_id === p.id && parse(h.qty) > 0n);
+  if (!mine.length) return ud;
+  const [byKey, gone] = await Promise.all([stockByKey(), retired()]);
+  const goneByKey = new Map(gone.map((r) => [keyOf(r), r]));
+  let changed = false;
+  for (const h of mine) {
+    const s = byKey.get(h.key);
+    if (s) {
+      if (!s.actions?.length) continue;
+      let asof = h.asof;
+      if (!asof) {
+        const buys = d.transactions.filter((t) => t.portfolio_id === p.id && t.key === h.key && t.type === "BUY");
+        asof = buys.length ? buys.map((t) => t.data_date).sort()[buys.length - 1] : h.created_at.slice(0, 10);
+      }
+      let qty = parse(h.qty), avg = parse(h.avg);
+      for (const [ex, ratio] of [...s.actions].sort((a, b) => a[0].localeCompare(b[0]))) {
+        if (ex <= asof) continue;
+        const r = parse(ratio);
+        if (r <= 0n) continue;
+        qty = roundDiv(qty * S, r);
+        avg = roundDiv(avg * r, S);
+        asof = ex;
+        changed = true;
+      }
+      h.qty = fmt(qty, 8); h.avg = fmt(avg, 8); h.asof = asof;
+    } else {
+      const r = goneByKey.get(h.key);
+      if (!r) continue;
+      const qty = parse(h.qty), price = parse(r.last_close);
+      const proceeds = mulQ4(qty, price);
+      p.current = fmt(parse(p.current) + proceeds, 4);
+      d.transactions.push({
+        id: ++d.seq, portfolio_id: p.id, key: h.key, type: "SELL", qty: h.qty, price: fmt(price, 4), total: fmt(proceeds, 4),
+        commission: fmt(0n, 4), balance_after: p.current, realized: fmt(proceeds - mulQ4(qty, parse(h.avg)), 4),
+        executed_at: nowIso(), data_date: r.date,
+      });
+      d.holdings = d.holdings.filter((x) => x !== h);
+      changed = true;
+    }
+  }
+  if (changed) ud.commit();
+  return ud;
+}
+
 const toUser = (u: LUser): User => ({ id: 0, email: u.email, display_name: u.display_name, is_admin: false, created_at: u.created_at });
 
 async function hashPassword(password: string, saltB64?: string): Promise<{ salt: string; hash: string }> {
@@ -183,7 +242,7 @@ function paginate<T>(items: T[], page = 1, size = 25): Page<T> {
 }
 
 async function transactions(p: { page?: number; page_size?: number; type?: string; stock_id?: number }): Promise<Page<Transaction>> {
-  const { d, p: pf } = userData();
+  const { d, p: pf } = await syncData();
   let key: string | undefined;
   if (p.stock_id) key = keyOf(await stockById(p.stock_id));
   const list = d.transactions
@@ -216,7 +275,7 @@ async function orderResult(d: LData, p: LPortfolio, t: LTxn): Promise<OrderResul
 }
 
 async function buy(body: { stock_id: number; amount_points?: string; quantity?: string }): Promise<OrderResult> {
-  const { d, p, commit } = userData();
+  const { d, p, commit } = await syncData();
   const s = await stockById(body.stock_id);
   if (!s.is_active) throw new ApiError(400, `${s.symbol} is not currently tradable`);
   if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available yet for ${s.symbol}`);
@@ -244,6 +303,7 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
   const newQty = oldQty + qty;
   const newAvg = roundDiv(oldQty * oldAvg + total * S, newQty);
   h.qty = fmt(newQty, 8); h.avg = fmt(newAvg, 8); h.updated_at = nowIso();
+  if (!h.asof || h.asof < s.quote.snapshot_date) h.asof = s.quote.snapshot_date;
   p.current = fmt(cash - total, 4);
   const t: LTxn = {
     id: ++d.seq, portfolio_id: p.id, key, type: "BUY", qty: fmt(qty, 8), price: fmt(price, 4), total: fmt(total, 4),
@@ -255,7 +315,7 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
 }
 
 async function sell(body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean }): Promise<OrderResult> {
-  const { d, p, commit } = userData();
+  const { d, p, commit } = await syncData();
   const s = await stockById(body.stock_id);
   const key = keyOf(s);
   const h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
@@ -292,7 +352,28 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
 }
 
 // ------------------------------------------------------------------ public API (same shape as the server API)
-const RANGE_DAYS: Record<string, number | null> = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, ALL: null };
+const RANGE_DAYS: Record<string, number | null> = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, ALL: null };
+
+/**
+ * History files (already adjusted for splits/bonuses/demergers):
+ *   d0 first date, dd day gaps, c closes for every row; o/h/l/v only for the daily
+ *   tail starting at row n (older rows are one close per week).
+ */
+interface HistFile { source: string | null; d0: string | null; dd: number[]; c: number[]; n: number; o: number[]; h: number[]; l: number[]; v: number[] }
+function expandHistory(f: HistFile): PricePoint[] {
+  if (!f.d0) return [];
+  const out: PricePoint[] = [];
+  let t = Date.parse(`${f.d0}T00:00:00Z`);
+  f.c.forEach((close, i) => {
+    t += (f.dd[i] ?? 0) * 86_400_000;
+    const j = i - f.n;
+    const c = String(close);
+    out.push(j >= 0
+      ? { trade_date: new Date(t).toISOString().slice(0, 10), open: String(f.o[j]), high: String(f.h[j]), low: String(f.l[j]), close: c, volume: f.v[j] }
+      : { trade_date: new Date(t).toISOString().slice(0, 10), open: c, high: c, low: c, close: c, volume: 0 });
+  });
+  return out;
+}
 
 export const staticApi = {
   register: async (email: string, password: string, display_name: string): Promise<TokenResponse> => {
@@ -322,7 +403,9 @@ export const staticApi = {
   stocks: async (p: { q?: string; market?: string; exchange?: string; sector?: string; sort?: string; page?: number; page_size?: number }): Promise<Page<Stock>> => {
     let list = (await allStocks()).filter((s) => s.is_active);
     if (p.q) { const q = p.q.trim().toLowerCase(); list = list.filter((s) => s.symbol.toLowerCase().includes(q) || s.company_name.toLowerCase().includes(q)); }
-    if (p.market) list = list.filter((s) => s.market === p.market);
+    if (p.market === "US") list = list.filter((s) => s.exchange === "NASDAQ" || s.exchange === "NYSE");
+    else if (p.market === "IN") list = list.filter((s) => s.exchange === "NSE");
+    else if (p.market === "INDEX") list = list.filter((s) => s.exchange === "INDEX");
     if (p.exchange) list = list.filter((s) => s.exchange === p.exchange);
     if (p.sector) list = list.filter((s) => s.sector === p.sector);
     const num = (v: string | null) => (v === null ? null : Number(v));
@@ -353,28 +436,27 @@ export const staticApi = {
   history: async (exchange: string, symbol: string, range: string): Promise<StockHistory> => {
     const s = await staticApi.stock(exchange, symbol);
     const file = `${s.exchange}_${s.symbol.replace(/[^A-Za-z0-9-]/g, "_")}.json`;
-    const h = await getJson<{ source: string | null; d: string[]; o: string[]; h: string[]; l: string[]; c: string[]; v: number[] }>(`history/${file}`);
-    const days = RANGE_DAYS[range] ?? RANGE_DAYS["1Y"];
-    const last = h.d.length ? new Date(h.d[h.d.length - 1]) : new Date();
-    const since = days ? new Date(last.getTime() - days * 86_400_000).toISOString().slice(0, 10) : "";
-    const points: PricePoint[] = [];
-    h.d.forEach((d, i) => { if (d >= since) points.push({ trade_date: d, open: h.o[i], high: h.h[i], low: h.l[i], close: h.c[i], volume: h.v[i] }); });
-    return { stock_id: s.id, range, source: h.source, points };
+    const f = await getJson<HistFile>(`history/${file}`);
+    const all = expandHistory(f);
+    const days = range in RANGE_DAYS ? RANGE_DAYS[range] : RANGE_DAYS["1Y"];
+    const last = all.length ? Date.parse(all[all.length - 1].trade_date) : Date.now();
+    const since = days ? new Date(last - days * 86_400_000).toISOString().slice(0, 10) : "";
+    return { stock_id: s.id, range, source: f.source, points: all.filter((p) => p.trade_date >= since) };
   },
   marketStatus,
 
   dashboard: async (): Promise<Dashboard> => {
-    const { d, p } = userData();
+    const { d, p } = await syncData();
     const [{ gainers, losers }, recent, status] = await Promise.all([movers(5), transactions({ page: 1, page_size: 8 }), marketStatus()]);
     return { portfolio: await summarize(d, p), top_gainers: gainers, top_losers: losers, recent_transactions: recent.items, market_status: status };
   },
   portfolio: async (): Promise<PortfolioDetail> => {
-    const { d, p } = userData();
+    const { d, p } = await syncData();
     const holdings = await holdingsOut(d, p);
     return { ...(await summarize(d, p, holdings)), holdings };
   },
   holding: async (stockId: number): Promise<Holding | null> => {
-    const { d, p } = userData();
+    const { d, p } = await syncData();
     return (await holdingsOut(d, p)).find((h) => h.stock_id === stockId) ?? null;
   },
   transactions,
@@ -401,4 +483,4 @@ export const staticApi = {
 };
 
 // Exposed for unit checks in the browser console / tests.
-export const _fixed = { parse, fmt, q4, mulQ4, roundDiv, pct };
+export const _fixed = { parse, fmt, q4, mulQ4, roundDiv, pct, expandHistory };

@@ -6,10 +6,13 @@ which keeps the pipeline fast and polite.
 
 * Since 8 Jul 2024 (UDiFF format):
   https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_YYYYMMDD_F_0000.csv.zip
-  columns: TradDt, TckrSymb, SctySrs, ISIN, OpnPric, HghPric, LwPric, ClsPric, TtlTradgVol, ...
+  columns: TradDt, TckrSymb, SctySrs, ISIN, OpnPric, HghPric, LwPric, ClsPric, PrvsClsgPric, TtlTradgVol, ...
 * Before that (legacy format):
   https://nsearchives.nseindia.com/content/historical/EQUITIES/YYYY/MON/cmDDMONYYYYbhav.csv.zip
-  columns: SYMBOL, SERIES, OPEN, HIGH, LOW, CLOSE, TOTTRDQTY, TIMESTAMP, ISIN
+  columns: SYMBOL, SERIES, OPEN, HIGH, LOW, CLOSE, PREVCLOSE, TOTTRDQTY, TIMESTAMP, ISIN
+
+The previous close NSE reports is already adjusted for corporate actions taking
+effect that day (splits, bonuses, demergers), which is how they are detected.
 
 No file is published for weekends and exchange holidays; a 404 is therefore
 treated as "no trading on that date", not as an error.
@@ -66,7 +69,8 @@ def _dec(v: str | None) -> Decimal | None:
 def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
     """Parse a (zipped or plain) bhavcopy into {symbol: row} for equity series.
 
-    Each row is a dict: symbol, series, isin, open, high, low, close, volume, trade_date.
+    Each row is a dict: symbol, series, isin, open, high, low, close, prev_close, volume,
+    trade_date, name, instrument_type.
     When a symbol appears in several series, the first of PREFERRED_SERIES wins.
     """
     if content[:2] == b"PK":
@@ -87,6 +91,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             symbol, series, isin = r.get("TckrSymb"), r.get("SctySrs"), r.get("ISIN")
             name, itype = r.get("FinInstrmNm") or None, r.get("FinInstrmTp") or None
             o, h, l, c = (_dec(r.get(k)) for k in ("OpnPric", "HghPric", "LwPric", "ClsPric"))
+            pc = _dec(r.get("PrvsClsgPric"))
             vol = _dec(r.get("TtlTradgVol"))
             dstr = r.get("TradDt")
             try:
@@ -97,6 +102,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             symbol, series, isin = r.get("SYMBOL"), r.get("SERIES"), r.get("ISIN")
             name, itype = None, None
             o, h, l, c = (_dec(r.get(k)) for k in ("OPEN", "HIGH", "LOW", "CLOSE"))
+            pc = _dec(r.get("PREVCLOSE"))
             vol = _dec(r.get("TOTTRDQTY"))
             dstr = r.get("TIMESTAMP")
             try:
@@ -113,6 +119,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             "high": h,
             "low": l,
             "close": c,
+            "prev_close": pc if pc and pc > 0 else None,
             "volume": int(vol or 0),
             "trade_date": td,
             "name": name,
@@ -174,6 +181,9 @@ class NSEBhavcopyProvider:
                 continue
             if content is None:
                 result.notes.append(f"{d}: no bhavcopy published (market holiday or not yet available)")
+                today = self.today or date.today()
+                if d < today:  # today's file may simply not be out yet
+                    result.market_days[d] = "holiday"
                 continue
             try:
                 rows = parse_bhavcopy(content, d)
@@ -181,6 +191,7 @@ class NSEBhavcopyProvider:
                 download_errors.append(f"{d}: unparseable bhavcopy ({exc})")
                 continue
             files_ok += 1
+            result.market_days[d] = "ok"
             isin_index = {r["isin"]: r for r in rows.values() if r["isin"]}
             for stock in stocks:
                 key = (stock.provider_symbol or stock.symbol).upper()
@@ -196,7 +207,10 @@ class NSEBhavcopyProvider:
                     result.isin[stock.id] = row["isin"]
                 result.add_bar(
                     stock.id,
-                    DailyBar(row["trade_date"], row["open"], row["high"], row["low"], row["close"], row["volume"]),
+                    DailyBar(
+                        row["trade_date"], row["open"], row["high"], row["low"], row["close"], row["volume"],
+                        row["prev_close"],
+                    ),
                 )
 
         for stock in stocks:

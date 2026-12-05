@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.ingestion.base import DailyBar, FetchResult, PriceProvider
-from app.models import DailyMarketSnapshot, Exchange, IngestionRun, Stock, StockPrice
+from app.ingestion.corporate_actions import detect_recent, record_market_days
+from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, IngestionRun, Stock, StockPrice
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +35,7 @@ DAILY_LOOKBACK_DAYS = 7  # re-check the last week so a missed run self-heals
 class Providers:
     india: PriceProvider
     us: PriceProvider
+    india_index: PriceProvider | None = None
 
 
 def build_providers(settings: Settings | None = None) -> Providers:
@@ -44,11 +46,12 @@ def build_providers(settings: Settings | None = None) -> Providers:
         from app.ingestion.demo import DemoProvider
 
         demo = DemoProvider()
-        return Providers(india=demo, us=demo)
+        return Providers(india=demo, us=demo, india_index=demo)
 
     from app.ingestion.alphavantage import AlphaVantageProvider
     from app.ingestion.http import CachedHttpClient
     from app.ingestion.nse import BROWSER_HEADERS, NSEBhavcopyProvider
+    from app.ingestion.nse_index import NSEIndexProvider
 
     cache = settings.data_cache_dir
     nse_client = CachedHttpClient(
@@ -57,6 +60,7 @@ def build_providers(settings: Settings | None = None) -> Providers:
     av_client = CachedHttpClient(cache, settings.http_timeout_seconds, settings.http_max_retries)
     return Providers(
         india=NSEBhavcopyProvider(nse_client, settings.nse_archive_base_url),
+        india_index=NSEIndexProvider(nse_client, settings.nse_archive_base_url),
         us=AlphaVantageProvider(
             av_client,
             settings.alpha_vantage_api_key,
@@ -88,6 +92,7 @@ def upsert_prices(session: Session, stock_id: int, bars: Iterable[DailyBar], sou
             "low": b.low,
             "close": b.close,
             "volume": b.volume,
+            "prev_close": b.prev_close,
             "source": source,
             "created_at": datetime.now(timezone.utc),
         }
@@ -101,7 +106,7 @@ def upsert_prices(session: Session, stock_id: int, bars: Iterable[DailyBar], sou
         stmt = insert(StockPrice).values(rows[i : i + 1000])
         stmt = stmt.on_conflict_do_update(
             index_elements=["stock_id", "trade_date"],
-            set_={k: stmt.excluded[k] for k in ("open", "high", "low", "close", "volume", "source")},
+            set_={k: stmt.excluded[k] for k in ("open", "high", "low", "close", "volume", "prev_close", "source")},
         )
         session.execute(stmt)
         written += len(rows[i : i + 1000])
@@ -112,18 +117,20 @@ def refresh_snapshot(session: Session, stock_id: int) -> DailyMarketSnapshot | N
     """Upsert the snapshot for the stock's latest trading date from stored prices.
 
     If no new trading day was ingested, this simply re-derives the same snapshot,
-    so the latest available close is retained.
+    so the latest available close is retained. The day change uses the previous
+    close reported by the exchange when available, so a split day shows the real
+    move instead of a fake crash.
     """
     last_two = session.execute(
-        select(StockPrice.trade_date, StockPrice.close)
+        select(StockPrice.trade_date, StockPrice.close, StockPrice.prev_close)
         .where(StockPrice.stock_id == stock_id)
         .order_by(StockPrice.trade_date.desc())
         .limit(2)
     ).all()
     if not last_two:
         return None
-    latest_date, latest_close = last_two[0]
-    prev_close = last_two[1][1] if len(last_two) > 1 else None
+    latest_date, latest_close, reported_prev = last_two[0]
+    prev_close = reported_prev if reported_prev else (last_two[1][1] if len(last_two) > 1 else None)
     change = pct = None
     if prev_close is not None:
         change = (latest_close - prev_close).quantize(Decimal("0.0001"), ROUND_HALF_UP)
@@ -193,18 +200,24 @@ def run_ingestion(
     notes: list[str] = []
     rows_written = ok = 0
     groups: list[tuple[str, PriceProvider, tuple[Exchange, ...]]] = []
+    from app.ingestion.demo import DemoProvider
+
+    sim = DemoProvider()
+    index_provider = providers.india_index or sim
     if market in {"ALL", "IN"}:
         groups.append(("IN", providers.india, (Exchange.NSE,)))
+        # NSE indexes (NIFTY 50, Bank, IT...) from NSE's daily index file; SENSEX is derived.
+        groups.append(("IN", index_provider, (Exchange.INDEX,), "INR"))
     if market in {"ALL", "US"}:
-        groups.append(("US", providers.us, (Exchange.NASDAQ, Exchange.NYSE)))
-        # Private companies have no market data anywhere: their prices are always simulated.
-        from app.ingestion.demo import DemoProvider
-
-        groups.append(("US", DemoProvider(), (Exchange.PRIVATE,)))
+        groups.append(("US", providers.us, US_EXCHANGES))
+        # International indexes have no free daily source: they are always simulated.
+        groups.append(("US", sim, (Exchange.INDEX,), "!INR"))
 
     try:
-        for mkt, provider, exchanges in groups:
+        for mkt, provider, exchanges, *cur in groups:
             q = select(Stock).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges)).order_by(Stock.symbol)
+            if cur:
+                q = q.where(Stock.currency != "INR") if cur[0] == "!INR" else q.where(Stock.currency == cur[0])
             if symbols:
                 q = q.where(Stock.symbol.in_([s.upper() for s in symbols]))
             stocks = list(session.execute(q).scalars())
@@ -224,6 +237,8 @@ def run_ingestion(
                 continue
 
             notes.extend(result.notes[:50])
+            if result.market_days and exchanges == (Exchange.NSE,):
+                record_market_days(session, "NSE", result.market_days)
             for stock in stocks:
                 if stock.id in result.isin:
                     stock.isin = result.isin[stock.id]
@@ -241,6 +256,14 @@ def run_ingestion(
                     log.warning("ingestion error for %s: %s", stock.symbol, err)
                 else:
                     ok += 1
+            if exchanges == (Exchange.NSE,):
+                try:
+                    with session.begin_nested():
+                        n = detect_recent(session, [s.id for s in stocks], g_start)
+                    if n:
+                        notes.append(f"{n} corporate action(s) detected (splits/bonuses/demergers)")
+                except Exception:
+                    log.exception("corporate action detection failed")
             session.commit()
 
         run.status = "success" if not errors else ("failed" if ok == 0 else "partial")

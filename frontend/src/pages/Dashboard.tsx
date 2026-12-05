@@ -47,7 +47,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold">Welcome back, {user?.display_name}</h1>
           <p className="text-sm text-slate-500">
-            Prices as of {data.market_status.markets.map((m) => `${m.market === "IN" ? "NSE" : "U.S."} ${date(m.latest_trade_date)}`).join(" · ")}
+            Prices as of {data.market_status.markets.filter((m) => m.market !== "INDEX").map((m) => `${m.market === "IN" ? "NSE" : "U.S."} ${date(m.latest_trade_date)}`).join(" · ")}
           </p>
         </div>
         <SimBadge />
@@ -56,7 +56,7 @@ export default function Dashboard() {
       {data.market_status.data_mode === "demo" && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           {data.market_status.markets.some((m) => m.demo_stocks !== undefined)
-            ? `${data.market_status.markets.filter((m) => m.demo_stocks).map((m) => (m.market === "IN" ? "Some Indian stock" : "U.S. and private-company")).join(" and ")} prices are simulated, not real market data.${data.market_status.markets.find((m) => m.market === "IN" && !m.demo_stocks && m.stocks_with_data) ? " Indian prices are real NSE end-of-day closes." : ""}`
+            ? `${data.market_status.markets.filter((m) => m.demo_stocks).map((m) => (m.market === "IN" ? "Some Indian stock" : m.market === "INDEX" ? "international index" : "U.S. stock")).join(" and ")} prices are simulated, not real market data.${data.market_status.markets.find((m) => m.market === "IN" && !m.demo_stocks && m.stocks_with_data) ? " Indian prices are real NSE end-of-day closes." : ""}`
             : "Development mode: prices are synthetic demo data, not real market data."}
         </div>
       )}

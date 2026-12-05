@@ -24,24 +24,29 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, timedelta, timezone
+import shutil
+import time
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select, text
 
 from app import models  # noqa: F401
 from app.cli import DEFAULT_SEED, seed_stocks
 from app.db import Base, get_engine, session_factory
-from app.ingestion.demo import DemoProvider
 from app.config import get_settings
+from app.ingestion.corporate_actions import actions_by_stock, adjust_bars
+from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
+from app.ingestion.demo import DemoProvider
 from app.ingestion.nse_discovery import discover_nse_stocks
+from app.ingestion.nse_history import current_frontier, deep_backfill, thin_old_rows
 from app.ingestion.service import build_providers, refresh_snapshot, run_ingestion, upsert_prices
 from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, Stock, StockPrice
 from app.repositories.market import latest_snapshots
 
 log = logging.getLogger("export_static")
-HISTORY_DAYS = 3 * 366
+DAILY_DAYS = 730  # full daily OHLCV for ~2 years; one close per week before that
 
 
 def _s(v: Decimal | None) -> str | None:
@@ -59,9 +64,18 @@ def demo_fill(db) -> list[str]:
     if not stocks:
         return []
     today = datetime.now(timezone.utc).date()
-    res = DemoProvider().fetch(stocks, today - timedelta(days=400), today)
+    cutoff = today - timedelta(days=DAILY_DAYS)
+    res = DemoProvider().fetch(stocks, DEMO_HISTORY_START, today)
     for s in stocks:
-        upsert_prices(db, s.id, res.bars.get(s.id, []), "demo")
+        bars = res.bars.get(s.id, [])
+        # Same shape as real data: daily for the recent window, the last day of each week before.
+        week_last = {}
+        for b in bars:
+            if b.trade_date < cutoff:
+                week_last[b.trade_date.isocalendar()[:2]] = b.trade_date
+        keep = set(week_last.values())
+        bars = [b for b in bars if b.trade_date >= cutoff or b.trade_date in keep]
+        upsert_prices(db, s.id, bars, "demo")
         refresh_snapshot(db, s.id)
     db.commit()
     return [s.symbol for s in stocks]
@@ -79,64 +93,100 @@ def purge_demo_where_real_exists(db) -> None:
         db.commit()
 
 
-def export(out: Path, discovery: dict | None = None) -> dict:
+def _num(v: Decimal | None):
+    """Decimal -> compact JSON number (prices have at most 4 decimals)."""
+    if v is None:
+        return None
+    f = float(v.quantize(Decimal("0.0001")))
+    return int(f) if f.is_integer() else f
+
+
+def history_payload(bars, source: str | None, daily_from: date) -> dict:
+    """Compact history file: weekly closes before ``daily_from``, daily OHLCV after.
+
+    d0 = first date, dd = day gaps between rows, c = closes (all rows);
+    o/h/l/v cover only the daily tail, which starts at row index ``n``.
+    """
+    n = next((i for i, b in enumerate(bars) if b.d >= daily_from), len(bars))
+    dd, prev = [], None
+    for b in bars:
+        dd.append(0 if prev is None else (b.d - prev).days)
+        prev = b.d
+    tail = bars[n:]
+    return {
+        "source": source,
+        "d0": bars[0].d.isoformat() if bars else None,
+        "dd": dd,
+        "c": [_num(b.c) for b in bars],
+        "n": n,
+        "o": [_num(b.o) for b in tail],
+        "h": [_num(b.h) for b in tail],
+        "l": [_num(b.l) for b in tail],
+        "v": [b.v for b in tail],
+    }
+
+
+def export(out: Path, discovery: dict | None = None, history: dict | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    (out / "history").mkdir(exist_ok=True)
+    hist_dir = out / "history"
+    if hist_dir.exists():
+        shutil.rmtree(hist_dir)
+    hist_dir.mkdir()
+    today = datetime.now(timezone.utc).date()
+    daily_from = today - timedelta(days=DAILY_DAYS)
+    actions_since = today - timedelta(days=3 * 366)
     with session_factory()() as db:
         stocks = list(db.execute(select(Stock).where(Stock.is_active.is_(True)).order_by(Stock.symbol)).scalars())
         snaps = latest_snapshots(db, [s.id for s in stocks])
+        all_actions = actions_by_stock(db)
         rows, sources = [], {}
         for s in stocks:
             sn = snaps.get(s.id)
-            hist = list(
-                db.execute(
-                    select(StockPrice)
-                    .where(StockPrice.stock_id == s.id)
-                    .order_by(StockPrice.trade_date.desc())
-                    .limit(HISTORY_DAYS * 5 // 7)
-                ).scalars()
-            )[::-1]
-            source = hist[-1].source if hist else None
-            sources[source or "none"] = sources.get(source or "none", 0) + 1
-            rows.append(
-                {
-                    "id": s.id,
-                    "symbol": s.symbol,
-                    "exchange": s.exchange.value,
-                    "company_name": s.company_name,
-                    "currency": s.currency,
-                    "sector": s.sector,
-                    "isin": s.isin,
-                    "is_active": s.is_active,
-                    "market": s.market,
-                    "source": source,
-                    "quote": {
-                        "snapshot_date": sn.snapshot_date.isoformat() if sn else None,
-                        "latest_close": _s(sn.latest_close) if sn else None,
-                        "previous_close": _s(sn.previous_close) if sn else None,
-                        "change_points": _s(sn.change_points) if sn else None,
-                        "change_percent": _s(sn.change_percent) if sn else None,
-                    },
-                }
+            raw = list(
+                db.execute(select(StockPrice).where(StockPrice.stock_id == s.id).order_by(StockPrice.trade_date)).scalars()
             )
-            # Compact columnar format keeps files small.
-            (out / "history" / f"{safe_name(s)}.json").write_text(
-                json.dumps(
-                    {
-                        "source": source,
-                        "d": [p.trade_date.isoformat() for p in hist],
-                        "o": [_s(p.open) for p in hist],
-                        "h": [_s(p.high) for p in hist],
-                        "l": [_s(p.low) for p in hist],
-                        "c": [_s(p.close) for p in hist],
-                        "v": [p.volume for p in hist],
-                    },
-                    separators=(",", ":"),
-                )
+            acts = all_actions.get(s.id, [])
+            bars = adjust_bars(raw, acts)
+            source = raw[-1].source if raw else None
+            sources[source or "none"] = sources.get(source or "none", 0) + 1
+            row = {
+                "id": s.id,
+                "symbol": s.symbol,
+                "exchange": s.exchange.value,
+                "company_name": s.company_name,
+                "currency": s.currency,
+                "sector": s.sector,
+                "isin": s.isin,
+                "is_active": s.is_active,
+                "market": s.market,
+                "source": source,
+                "first_date": raw[0].trade_date.isoformat() if raw else None,
+                "quote": {
+                    "snapshot_date": sn.snapshot_date.isoformat() if sn else None,
+                    "latest_close": _s(sn.latest_close) if sn else None,
+                    "previous_close": _s(sn.previous_close) if sn else None,
+                    "change_points": _s(sn.change_points) if sn else None,
+                    "change_percent": _s(sn.change_percent) if sn else None,
+                },
+            }
+            recent = [[d.isoformat(), str(r)] for d, r in acts if d >= actions_since]
+            if recent:
+                # The static app rescales holdings bought before these ex-dates.
+                row["actions"] = recent
+            if s.provider_symbol and s.provider_symbol.startswith("DERIVED:"):
+                row["derived_from"] = s.provider_symbol.split(":")[1].split("|")[0]
+            rows.append(row)
+            (hist_dir / f"{safe_name(s)}.json").write_text(
+                json.dumps(history_payload(bars, source, daily_from), separators=(",", ":"))
             )
         markets = []
-        for mkt, exs in (("IN", (Exchange.NSE,)), ("US", US_EXCHANGES)):
-            mrows = [r for r in rows if r["exchange"] in {e.value for e in exs}]
+        groups = (
+            ("IN", lambda r: r["exchange"] == "NSE"),
+            ("US", lambda r: r["exchange"] in {e.value for e in US_EXCHANGES}),
+            ("INDEX", lambda r: r["exchange"] == "INDEX"),
+        )
+        for mkt, pred in groups:
+            mrows = [r for r in rows if pred(r)]
             dates = [r["quote"]["snapshot_date"] for r in mrows if r["quote"]["snapshot_date"]]
             markets.append(
                 {
@@ -148,15 +198,46 @@ def export(out: Path, discovery: dict | None = None) -> dict:
                 }
             )
         (out / "stocks.json").write_text(json.dumps(rows, separators=(",", ":")))
+        # Stocks removed from the app (e.g. private companies, funds): the static app
+        # closes any open position in them at this last price, crediting the points back.
+        retired = []
+        for s in db.execute(select(Stock).where(Stock.is_active.is_(False))).scalars():
+            last = db.execute(
+                select(StockPrice).where(StockPrice.stock_id == s.id).order_by(StockPrice.trade_date.desc()).limit(1)
+            ).scalar_one_or_none()
+            if last is not None:
+                retired.append({"exchange": s.exchange.value, "symbol": s.symbol, "company_name": s.company_name,
+                                "last_close": _s(last.close), "date": last.trade_date.isoformat()})
+        (out / "retired.json").write_text(json.dumps(retired, separators=(",", ":")))
+        firsts = [r["first_date"] for r in rows if r["exchange"] == "NSE" and r["first_date"]]
         meta = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "data_mode": "demo" if sources.get("demo") else "live",
             "sources": sources,
             "markets": markets,
             "nse_discovery": discovery,
+            "history": {
+                **(history or {}),
+                "earliest_nse_date": min(firsts) if firsts else None,
+                "corporate_actions": sum(len(v) for v in all_actions.values()),
+            },
         }
         (out / "meta.json").write_text(json.dumps(meta, indent=1))
         return meta
+
+
+def ensure_columns() -> None:
+    """Add columns introduced after a cached SQLite database was created."""
+    engine = get_engine()
+    if engine.dialect.name != "sqlite":
+        return
+    wanted = {"stock_prices": {"prev_close": "NUMERIC(20, 4)"}, "holdings": {"adjusted_through": "DATE"}}
+    with engine.begin() as conn:
+        for table, cols in wanted.items():
+            have = {r[1] for r in conn.execute(text(f"PRAGMA table_info({table})"))}
+            for col, typ in cols.items():
+                if have and col not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {typ}"))
 
 
 def main() -> None:
@@ -167,9 +248,12 @@ def main() -> None:
     args = p.parse_args()
 
     Base.metadata.create_all(get_engine())
+    ensure_columns()
     seed_stocks(DEFAULT_SEED)
     settings = get_settings()
     discovery: dict | None = None
+    history: dict | None = None
+    deep_minutes = float(os.environ.get("DEEP_BACKFILL_MINUTES", "30"))
     with session_factory()() as db:
         if not args.skip_ingest and settings.market_data_mode == "live":
             providers = build_providers(settings)
@@ -187,8 +271,7 @@ def main() -> None:
                         "deactivated_funds": len(res.deactivated),
                         "instrument_types": res.instrument_types,
                     }
-                # Private companies are never fetched: they are always simulated.
-                exchanges = (Exchange.NSE,) if market == "IN" else (Exchange.NASDAQ, Exchange.NYSE)
+                exchanges = (Exchange.NSE,) if market == "IN" else US_EXCHANGES
                 active = {
                     s for (s,) in db.execute(
                         select(Stock.symbol).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges))
@@ -201,26 +284,43 @@ def main() -> None:
                     )
                 }
                 missing = sorted(active - with_real)
+                deep = market == "IN" and deep_minutes > 0
+                if deep and current_frontier(db) is None:
+                    missing = []  # first run: the deep backfill below loads everything
                 run = None
                 if missing:
-                    # New stocks (or first run): load a year of history for just those symbols.
+                    # Stocks added after the deep backfill passed: load ~a year for just those.
                     run = run_ingestion(
                         db, market=market, trigger="github-actions", backfill_days=400, symbols=missing, providers=providers
                     )
                     log.info("%s backfill of %d new stocks: %s ok=%s failed=%s",
                              market, len(missing), run.status, run.symbols_ok, run.symbols_failed)
-                if len(missing) < len(active):
-                    run = run_ingestion(db, market=market, trigger="github-actions", providers=providers)
-                    log.info("%s daily update: %s ok=%s failed=%s", market, run.status, run.symbols_ok, run.symbols_failed)
-                for sym, err in list(((run and run.errors) or {}).items())[:10]:
+                run = run_ingestion(db, market=market, trigger="github-actions", providers=providers)
+                log.info("%s daily update: %s ok=%s failed=%s", market, run.status, run.symbols_ok, run.symbols_failed)
+                for sym, err in list((run.errors or {}).items())[:10]:
                     log.warning("  %s: %s", sym, err)
+                if deep:
+                    t = time.monotonic()
+                    result = deep_backfill(
+                        db, providers.india, providers.india_index,
+                        budget_seconds=deep_minutes * 60, daily_days=DAILY_DAYS,
+                    )
+                    history = result.as_dict()
+                    thinned = thin_old_rows(db, datetime.now(timezone.utc).date() - timedelta(days=DAILY_DAYS))
+                    for i in [s.id for s in db.execute(select(Stock).where(Stock.exchange == Exchange.INDEX)).scalars()]:
+                        refresh_snapshot(db, i)
+                    db.commit()
+                    log.info("deep history: %s; thinned %d old daily rows in %.0fs", history, thinned, time.monotonic() - t)
         purge_demo_where_real_exists(db)
         if os.environ.get("ALLOW_DEMO_FALLBACK", "true").lower() in {"1", "true", "yes"}:
             filled = demo_fill(db)
             if filled:
                 log.warning("Simulated prices used for %d stocks without real data", len(filled))
-    meta = export(args.out, discovery)
-    log.info("Exported: %s", json.dumps(meta))
+    if get_engine().dialect.name == "sqlite":
+        with get_engine().connect() as conn:
+            conn.exec_driver_sql("VACUUM")
+    meta = export(args.out, discovery, history)
+    log.info("Exported: %s", json.dumps({k: v for k, v in meta.items() if k != "sources"}))
 
 
 if __name__ == "__main__":

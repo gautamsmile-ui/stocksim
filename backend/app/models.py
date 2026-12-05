@@ -44,10 +44,11 @@ class Exchange(str, enum.Enum):
     NSE = "NSE"
     NASDAQ = "NASDAQ"
     NYSE = "NYSE"
-    PRIVATE = "PRIVATE"  # unlisted company: prices are always simulated
+    PRIVATE = "PRIVATE"  # legacy: unlisted companies (no longer offered; kept for old data)
+    INDEX = "INDEX"  # market indexes (NIFTY 50, SENSEX, NASDAQ...), tradable like an index fund
 
 
-US_EXCHANGES = (Exchange.NASDAQ, Exchange.NYSE, Exchange.PRIVATE)
+US_EXCHANGES = (Exchange.NASDAQ, Exchange.NYSE)
 
 
 class TransactionType(str, enum.Enum):
@@ -101,7 +102,7 @@ class Stock(Base):
     # ingester follow symbol renames. provider_symbol overrides the symbol sent to a
     # data vendor (e.g. "BRK-B" for "BRK.B").
     isin: Mapped[str | None] = mapped_column(String(12), nullable=True, index=True)
-    provider_symbol: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    provider_symbol: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # Used only by the simulated-price generator: the approximate price level the
     # simulation is anchored to, and the typical daily volatility (e.g. 0.02 = 2%).
     reference_price: Mapped[Decimal | None] = mapped_column(PRICE, nullable=True)
@@ -111,7 +112,11 @@ class Stock(Base):
 
     @property
     def market(self) -> str:
-        return "IN" if self.exchange == Exchange.NSE else "US"
+        if self.exchange == Exchange.NSE:
+            return "IN"
+        if self.exchange == Exchange.INDEX:
+            return "IN" if self.currency == "INR" else "INTL"
+        return "US"
 
 
 class Holding(Base):
@@ -126,6 +131,9 @@ class Holding(Base):
     stock_id: Mapped[int] = mapped_column(ForeignKey("stocks.id"), index=True)
     quantity: Mapped[Decimal] = mapped_column(QTY)
     average_cost_points: Mapped[Decimal] = mapped_column(COST)
+    # Latest price date this position reflects. Corporate actions (splits, bonuses,
+    # demergers) with a later ex-date rescale quantity and average cost.
+    adjusted_through: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -171,7 +179,43 @@ class StockPrice(Base):
     low: Mapped[Decimal] = mapped_column(PRICE)
     close: Mapped[Decimal] = mapped_column(PRICE)
     volume: Mapped[int] = mapped_column(BigInteger)
+    # Previous close as reported by the exchange for this day. It already reflects any
+    # corporate action effective today, so prev_close / yesterday's close reveals splits.
+    prev_close: Mapped[Decimal | None] = mapped_column(PRICE, nullable=True)
     source: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class MarketDay(Base):
+    """Which days the ingester has checked for an exchange (traded or holiday).
+
+    Lets corporate-action detection trust that two stored rows are consecutive
+    trading days for a stock, and makes the deep history backfill resumable.
+    """
+
+    __tablename__ = "market_days"
+    __table_args__ = (UniqueConstraint("exchange", "day", name="uq_market_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exchange: Mapped[str] = mapped_column(String(16))
+    day: Mapped[date] = mapped_column(Date, index=True)
+    status: Mapped[str] = mapped_column(String(16))  # ok | holiday
+
+
+class CorporateAction(Base):
+    """A price discontinuity caused by a split, bonus, demerger, rights issue...
+
+    ratio = exchange-adjusted previous close / actual previous close. Prices before
+    ex_date are multiplied by ratio to make the history comparable.
+    """
+
+    __tablename__ = "corporate_actions"
+    __table_args__ = (UniqueConstraint("stock_id", "ex_date", name="uq_corp_action"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    stock_id: Mapped[int] = mapped_column(ForeignKey("stocks.id", ondelete="CASCADE"), index=True)
+    ex_date: Mapped[date] = mapped_column(Date)
+    ratio: Mapped[Decimal] = mapped_column(Numeric(20, 10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

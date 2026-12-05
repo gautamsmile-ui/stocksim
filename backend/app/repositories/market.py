@@ -39,6 +39,8 @@ def apply_filters(q: Select, *, search: str | None, market: str | None, exchange
         q = q.where(Stock.exchange == Exchange.NSE)
     elif market == "US":
         q = q.where(Stock.exchange.in_(US_EXCHANGES))
+    elif market == "INDEX":
+        q = q.where(Stock.exchange == Exchange.INDEX)
     if exchange:
         q = q.where(Stock.exchange == Exchange(exchange))
     if sector:

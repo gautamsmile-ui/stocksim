@@ -36,7 +36,7 @@ export default function Login() {
         <div className="card">
           <div className="mb-5 flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
             {(["login", "signup"] as const).map((m) => (
-              <button key={m} className={`flex-1 rounded-md py-1.5 ${mode === m ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => { setMode(m); setError(null); }}>
+              <button key={m} className={`flex-1 rounded-md py-1.5 ${mode === m ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => { setMode(m); setError(null); }}>
                 {m === "login" ? "Log in" : "Sign up"}
               </button>
             ))}
@@ -63,7 +63,7 @@ export default function Login() {
           </form>
         </div>
         {STATIC_MODE && (
-          <p className="mt-4 rounded-lg bg-white/70 px-3 py-2 text-center text-xs text-slate-600">
+          <p className="mt-4 rounded-lg bg-surface/70 px-3 py-2 text-center text-xs text-slate-600">
             Your profile and portfolio are saved privately in this browser. Use the same browser to come back to them.
           </p>
         )}

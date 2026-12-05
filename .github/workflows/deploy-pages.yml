@@ -5,8 +5,12 @@
 # - On every push to main and on manual "Run workflow": rebuild the site.
 #
 # Indian stocks: real NSE end-of-day data. Every NSE equity trading at or above
-# NSE_AUTO_MIN_PRICE is added automatically, with a year of history.
-# U.S. stocks and private companies: simulated prices (clearly labelled in the app).
+# NSE_AUTO_MIN_PRICE is added automatically. Each run also spends up to
+# DEEP_BACKFILL_MINUTES walking NSE's archive further back (towards 2000), so the
+# "ALL" chart fills in over a few runs. Splits, bonuses and demergers are detected
+# from NSE's own adjusted previous close and the history is adjusted for them.
+# NSE indexes (NIFTY 50, Bank, IT...) are real; SENSEX is estimated from NIFTY 50.
+# U.S. stocks and international indexes: simulated prices (clearly labelled in the app).
 name: Update prices & deploy site
 
 on:
@@ -27,7 +31,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       DATABASE_URL: sqlite:///data_cache/stocksim.db
       DATA_CACHE_DIR: data_cache
@@ -38,6 +42,7 @@ jobs:
       INGEST_MARKETS: IN
       NSE_AUTO_DISCOVER: "true"
       NSE_AUTO_MIN_PRICE: "100"
+      DEEP_BACKFILL_MINUTES: "35"
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +65,7 @@ jobs:
           pip install -r requirements.txt
           mkdir -p data_cache
           python -m app.export_static --out ../frontend/public/data
+          python -c "import json; print(json.dumps(json.load(open('../frontend/public/data/meta.json'))['history'], indent=1))" >> "$GITHUB_STEP_SUMMARY" || true
           # Raw bhavcopy downloads are already stored in the database; don't keep them in the cache.
           rm -rf data_cache/nse
 

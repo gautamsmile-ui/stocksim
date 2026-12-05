@@ -44,9 +44,11 @@ export function ExchangeBadge({ exchange }: { exchange: string }) {
   const cls =
     exchange === "NSE" ? "bg-orange-50 text-orange-700"
     : exchange === "NASDAQ" ? "bg-sky-50 text-sky-700"
+    : exchange === "INDEX" ? "bg-violet-50 text-violet-700"
     : exchange === "PRIVATE" ? "bg-fuchsia-50 text-fuchsia-700"
     : "bg-indigo-50 text-indigo-700";
-  return <span className={`pill ${cls}`} title={exchange === "PRIVATE" ? "Private company: not publicly traded, price is simulated" : undefined}>{exchange === "PRIVATE" ? "Private" : exchange}</span>;
+  const label = exchange === "INDEX" ? "Index" : exchange === "PRIVATE" ? "Private" : exchange;
+  return <span className={`pill ${cls}`}>{label}</span>;
 }
 
 export function Pagination({ page, pages, onChange }: { page: number; pages: number; onChange: (p: number) => void }) {

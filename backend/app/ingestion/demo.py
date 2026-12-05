@@ -27,6 +27,7 @@ from app.ingestion.base import DailyBar, FetchResult
 from app.models import Exchange, Stock
 
 ANCHOR = date(2024, 7, 1)
+HISTORY_START = date(2019, 7, 1)  # earlier history is generated backwards from ANCHOR
 REFERENCE_DATE = date(2026, 12, 4)
 Q = Decimal("0.01")
 
@@ -103,10 +104,41 @@ class DemoProvider:
         if not closes:
             return []
         scale = ref / closes[ref_index if ref_index is not None else -1]
-        return [
+        forward = [
             DailyBar(day, _q(o * scale), _q(h * scale), _q(l * scale), _q(c * scale), v)
             for day, c, (o, h, l, v) in zip(days, closes, extras)
         ]
+        return self._backward(stock, closes[0] * scale, vol, trend) + forward
+
+    def _backward(self, stock: Stock, first_close: float, vol: float, trend: float) -> list[DailyBar]:
+        """History before ANCHOR, walked backwards with its own random stream.
+
+        Using a separate stream keeps every price from ANCHOR onwards identical
+        to earlier versions, so existing simulated portfolios are unaffected.
+        """
+        rng = random.Random(_seed(f"back:{stock.exchange.value}:{stock.symbol}"))
+        out: list[DailyBar] = []
+        x = 0.0  # log deviation from the (backwards) trend line
+        log_trend = math.log(first_close)
+        d = ANCHOR - timedelta(days=1)
+        while d >= HISTORY_START:
+            if d.weekday() < 5 and d not in self.holidays:
+                shock = 0.0
+                u = rng.random()
+                if u < CRASH_PROB:
+                    shock = rng.uniform(0.08, 0.15)  # backwards, a crash shows as a higher earlier price
+                elif u < CRASH_PROB + JUMP_PROB:
+                    shock = -rng.uniform(0.06, 0.12)
+                eps = rng.gauss(0, 1) * (2.2 if rng.random() < 0.05 else 1)
+                log_trend -= trend
+                x = x * (1 - MEAN_REVERSION) + vol * eps + math.log1p(shock)
+                close = math.exp(log_trend + x)
+                open_ = close * math.exp(rng.gauss(0, vol / 3))
+                high = max(open_, close) * (1 + abs(rng.gauss(0, vol / 2)))
+                low = min(open_, close) * (1 - abs(rng.gauss(0, vol / 2)))
+                out.append(DailyBar(d, _q(open_), _q(high), _q(low), _q(close), int(rng.uniform(2e5, 9e6))))
+            d -= timedelta(days=1)
+        return out[::-1]
 
     def fetch(self, stocks: list[Stock], start: date, end: date) -> FetchResult:
         result = FetchResult()

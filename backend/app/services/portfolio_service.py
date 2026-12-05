@@ -126,6 +126,8 @@ def buy(
         db.add(holding)
     new_qty = holding.quantity + quantity
     new_cost = holding.quantity * holding.average_cost_points + total_cost
+    if holding.quantity == 0 or holding.adjusted_through is None or holding.adjusted_through < data_date:
+        holding.adjusted_through = data_date
     holding.quantity = new_qty
     holding.average_cost_points = (new_cost / new_qty).quantize(COST_Q, rounding=ROUND_HALF_UP)
     holding.updated_at = datetime.now(timezone.utc)

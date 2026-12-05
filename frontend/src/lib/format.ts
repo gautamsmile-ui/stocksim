@@ -27,7 +27,7 @@ export function qty(v: string | number | null | undefined): string {
 export function tone(v: string | number | null | undefined): string {
   const n = num(v);
   if (Number.isNaN(n) || n === 0) return "text-slate-600";
-  return n > 0 ? "text-emerald-600" : "text-rose-600";
+  return n > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
 }
 
 export function date(v: string | null | undefined): string {

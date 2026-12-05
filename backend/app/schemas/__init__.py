@@ -103,18 +103,18 @@ class StockHistory(BaseModel):
 
 class StockCreate(BaseModel):
     symbol: str = Field(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9&\-\.]+$")
-    exchange: Literal["NSE", "NASDAQ", "NYSE", "PRIVATE"]
+    exchange: Literal["NSE", "NASDAQ", "NYSE", "INDEX"]
     company_name: str = Field(min_length=1, max_length=255)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     sector: str | None = Field(default=None, max_length=100)
-    provider_symbol: str | None = Field(default=None, max_length=32)
+    provider_symbol: str | None = Field(default=None, max_length=100)
     is_active: bool = True
 
 
 class StockUpdate(BaseModel):
     company_name: str | None = Field(default=None, min_length=1, max_length=255)
     sector: str | None = Field(default=None, max_length=100)
-    provider_symbol: str | None = Field(default=None, max_length=32)
+    provider_symbol: str | None = Field(default=None, max_length=100)
     is_active: bool | None = None
 
 

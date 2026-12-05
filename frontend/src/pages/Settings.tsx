@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { date, dateTime, percent, points, tone } from "../lib/format";
 import { ErrorBox } from "../components/ui";
 import { STATIC_MODE } from "../lib/http";
+import { ThemePicker } from "../lib/theme";
 
 function DataStatusPanel() {
   const status = useQuery({ queryKey: ["market-status"], queryFn: api.marketStatus });
@@ -15,13 +16,13 @@ function DataStatusPanel() {
       <p className="text-sm text-slate-500">
         End-of-day prices are refreshed automatically every trading day. Last refresh: {dateTime(status.data.generated_at)}.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {status.data.markets.map((m) => (
           <div key={m.market} className="rounded-lg bg-slate-50 p-3 text-sm">
-            <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : "U.S."}</div>
+            <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : m.market === "INDEX" ? "Indexes" : "U.S."}</div>
             <div className="font-medium">Latest close: {date(m.latest_trade_date)}</div>
             <div className="text-xs text-slate-500">
-              {m.active_stocks} stocks
+              {m.active_stocks} {m.market === "INDEX" ? "indexes" : "stocks"}
               {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks} with simulated prices` : " · real end-of-day prices"}
             </div>
           </div>
@@ -59,7 +60,7 @@ function AdminPanel() {
           <div className="rounded-lg bg-slate-50 p-3 text-sm"><div className="text-slate-500">Data mode</div><div className="font-medium">{status.data.data_mode}</div></div>
           {status.data.markets.map((m) => (
             <div key={m.market} className="rounded-lg bg-slate-50 p-3 text-sm">
-              <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : "U.S."}</div>
+              <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : m.market === "INDEX" ? "Indexes" : "U.S."}</div>
               <div className="font-medium">Latest: {date(m.latest_trade_date)}</div>
               <div className="text-xs text-slate-500">{m.stocks_with_data}/{m.active_stocks} stocks have prices</div>
             </div>
@@ -139,6 +140,12 @@ export default function Settings() {
         <button className="btn-secondary mt-4" onClick={logout}>Log out</button>
       </div>
 
+      <div className="card">
+        <h2 className="mb-1 font-semibold">Appearance</h2>
+        <p className="mb-3 text-sm text-slate-500">Automatic follows your device's light or dark setting.</p>
+        <ThemePicker />
+      </div>
+
       <div className="card border-rose-200">
         <h2 className="font-semibold text-rose-700">Reset portfolio</h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -166,6 +173,11 @@ export default function Settings() {
       </div>
 
       {STATIC_MODE ? <DataStatusPanel /> : user?.is_admin && <AdminPanel />}
+
+      <p className="text-center text-xs text-slate-500">
+        <a className="hover:underline" href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
+        {" · "}Virtual points only. Not investment advice.
+      </p>
     </div>
   );
 }

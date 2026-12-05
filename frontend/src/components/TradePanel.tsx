@@ -60,9 +60,9 @@ export default function TradePanel({ stock, holding, portfolio }: { stock: Stock
   return (
     <div className="card">
       <div className="mb-4 flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
-        <button className={`flex-1 rounded-md py-1.5 ${tab === "buy" ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => { setTab("buy"); setMessage(null); }}>Buy</button>
+        <button className={`flex-1 rounded-md py-1.5 ${tab === "buy" ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => { setTab("buy"); setMessage(null); }}>Buy</button>
         <button
-          className={`flex-1 rounded-md py-1.5 disabled:opacity-40 ${tab === "sell" ? "bg-white shadow-sm" : "text-slate-500"}`}
+          className={`flex-1 rounded-md py-1.5 disabled:opacity-40 ${tab === "sell" ? "bg-surface shadow-sm" : "text-slate-500"}`}
           disabled={!holding}
           title={holding ? "" : "You don't own this stock"}
           onClick={() => { setTab("sell"); setMessage(null); }}

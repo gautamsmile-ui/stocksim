@@ -5,11 +5,12 @@ import { api } from "../lib/api";
 import { currencySymbol, date, points, stockPath } from "../lib/format";
 import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner } from "../components/ui";
 
+// Each tab filters on the exchange explicitly so the lists never overlap.
 const MARKETS = [
-  { v: "", label: "All" },
-  { v: "IN", label: "India (NSE)" },
-  { v: "US", label: "U.S." },
-  { v: "PRIVATE", label: "Private cos." },
+  { v: "", label: "All", exchange: undefined },
+  { v: "IN", label: "India (NSE)", exchange: "NSE" },
+  { v: "US", label: "U.S.", exchange: undefined },
+  { v: "INDEX", label: "Indexes", exchange: "INDEX" },
 ];
 const SORTS = [
   { v: "symbol", label: "Symbol" },
@@ -46,8 +47,8 @@ export default function Markets() {
     queryKey: ["stocks", market, sort, sector, params.get("q"), page],
     queryFn: () => api.stocks({
       q: params.get("q") ?? undefined,
-      market: market === "PRIVATE" ? undefined : market,
-      exchange: market === "PRIVATE" ? "PRIVATE" : undefined,
+      market: market === "US" ? "US" : undefined,
+      exchange: MARKETS.find((m) => m.v === market)?.exchange,
       sort, sector, page, page_size: 25,
     }),
     placeholderData: keepPreviousData,
@@ -64,7 +65,7 @@ export default function Markets() {
         <input className="input lg:max-w-xs" placeholder="Search symbol or company…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {MARKETS.map((m) => (
-            <button key={m.v} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${market === m.v ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
+            <button key={m.v} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${market === m.v ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
           ))}
         </div>
         <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Sector">
@@ -93,7 +94,7 @@ export default function Markets() {
                   {data.items.map((s) => (
                     <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(stockPath(s.exchange, s.symbol))}>
                       <td className="td">
-                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && s.exchange !== "PRIVATE" && <span className="pill bg-amber-100 text-amber-800" title="Simulated prices, not real market data">Sim</span>}</div>
+                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Simulated prices, not real market data">Sim</span>}</div>
                         <div className="max-w-[12rem] truncate text-xs text-slate-500 md:hidden">{s.company_name}</div>
                       </td>
                       <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>
@@ -110,7 +111,7 @@ export default function Markets() {
               </table>
             </div>
             <div className="mt-2 flex items-center justify-between text-sm text-slate-500">
-              <span>{data.total} stocks</span>
+              <span>{data.total} {market === "INDEX" ? "indexes" : "stocks"}</span>
               <Pagination page={data.page} pages={data.pages} onChange={(p) => update({ page: String(p) })} />
             </div>
           </>

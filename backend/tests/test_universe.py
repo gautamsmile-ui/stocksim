@@ -1,9 +1,10 @@
-"""NSE auto-discovery, private companies and the simulated-price generator."""
+"""NSE auto-discovery, indexes and the simulated-price generator."""
 from datetime import date
 from decimal import Decimal
 
 import httpx
 
+from app.ingestion.base import DailyBar
 from app.ingestion.demo import REFERENCE_DATE, DemoProvider
 from app.ingestion.http import CachedHttpClient
 from app.ingestion.nse import NSEBhavcopyProvider
@@ -60,17 +61,22 @@ def test_pretty_name():
     assert pretty_name(None, "SYM") == "SYM"
 
 
-def test_private_companies_are_always_simulated(db):
-    p = make_stock(db, "ANTHROPIC", exchange=Exchange.PRIVATE, reference_price=Decimal("220"), sim_volatility=Decimal("0.03"))
+def test_international_indexes_are_simulated_and_indian_ones_use_the_index_feed(db):
+    kospi = make_stock(db, "KOSPI", exchange=Exchange.INDEX, currency="KRW", reference_price=Decimal("4100"))
+    nifty = make_stock(db, "NIFTY50", exchange=Exchange.INDEX, currency="INR", provider_symbol="Nifty 50")
     listed = make_stock(db, "AAPL", exchange=Exchange.NASDAQ)
     us = StaticProvider({"AAPL": []})
-    run = run_ingestion(db, market="US", providers=Providers(StaticProvider({}), us), start=date(2026, 11, 30), end=REFERENCE_DATE)
+    idx = StaticProvider({"NIFTY50": [DailyBar(date(2026, 12, 1), *[Decimal("26000")] * 4, 0)]})
+    run = run_ingestion(
+        db, market="ALL", providers=Providers(StaticProvider({}), us, idx), start=date(2026, 11, 30), end=REFERENCE_DATE
+    )
     assert run.status == "success"
-    assert {s for (s,) in db.query(StockPrice.source).filter_by(stock_id=p.id).distinct()} == {"demo"}
-    snap = db.query(DailyMarketSnapshot).filter_by(stock_id=p.id).one()
-    assert snap.latest_close == Decimal("220.00")  # anchored to the reference price
-    assert db.query(StockPrice).filter_by(stock_id=listed.id).count() == 0  # listed stocks are not simulated here
-    assert p.market == "US"
+    assert {s for (s,) in db.query(StockPrice.source).filter_by(stock_id=kospi.id).distinct()} == {"demo"}
+    snap = db.query(DailyMarketSnapshot).filter_by(stock_id=kospi.id).one()
+    assert snap.latest_close == Decimal("4100.00")  # anchored to the reference level
+    assert db.query(StockPrice).filter_by(stock_id=nifty.id).one().source == "static"
+    assert db.query(StockPrice).filter_by(stock_id=listed.id).count() == 0
+    assert kospi.market == "INTL" and nifty.market == "IN"
 
 
 def test_simulated_prices_are_deterministic_and_reasonable():

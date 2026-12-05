@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["market"], dependencies=[Depends(get_cur
 @router.get("/stocks", response_model=Page[StockWithQuote])
 def list_stocks(
     q: str | None = Query(None, max_length=100, description="Search symbol or company name"),
-    market: Literal["IN", "US"] | None = None,
+    market: Literal["IN", "US", "INDEX"] | None = None,
     exchange: Literal["NSE", "NASDAQ", "NYSE", "PRIVATE"] | None = None,
     sector: str | None = Query(None, max_length=100),
     sort: Literal["symbol", "name", "change_percent", "-change_percent", "price", "-price"] = "symbol",
@@ -35,7 +35,7 @@ def sectors(db: Session = Depends(get_db)):
 
 @router.get("/stocks/movers")
 def movers(
-    limit: int = Query(5, ge=1, le=20), market: Literal["IN", "US"] | None = None, db: Session = Depends(get_db)
+    limit: int = Query(5, ge=1, le=20), market: Literal["IN", "US", "INDEX"] | None = None, db: Session = Depends(get_db)
 ) -> dict[str, list[StockWithQuote]]:
     gainers, losers = market_service.movers(db, limit, market)
     return {"gainers": gainers, "losers": losers}

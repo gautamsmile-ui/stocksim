@@ -1,0 +1,91 @@
+# Builds the StockSim Android app (Capacitor) on every change to the frontend.
+#
+# - Debug APK: always built and attached to the "android-latest" GitHub Release,
+#   so it can be downloaded and installed on a phone straight from GitHub.
+# - Signed release bundle (.aab) for Google Play: built only when the keystore
+#   secrets exist (see docs/ANDROID.md): ANDROID_KEYSTORE_BASE64,
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Build web app and sync it into the Android project
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:android
+
+      - name: Build debug APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/StockSim-${ANDROID_VERSION_NAME}-debug.apk"
+
+      - name: Build signed release bundle for Google Play
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: frontend/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          ./gradlew bundleRelease --no-daemon --stacktrace
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/StockSim-${ANDROID_VERSION_NAME}.aab"
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stocksim-android-${{ env.ANDROID_VERSION_NAME }}
+          path: |
+            ${{ runner.temp }}/StockSim-*.apk
+            ${{ runner.temp }}/StockSim-*.aab
+          if-no-files-found: error
+
+      - name: Publish to the "android-latest" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          files=("$RUNNER_TEMP"/StockSim-*.apk)
+          [ "$HAS_KEYSTORE" = "true" ] && files+=("$RUNNER_TEMP"/StockSim-*.aab)
+          gh release create android-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease \
+            --title "StockSim Android ${ANDROID_VERSION_NAME}" \
+            --notes "Latest Android build from ${GITHUB_SHA::7}. Install the .apk on your phone to try the app (allow installing from your browser when Android asks). The .aab file, when present, is the signed bundle to upload to Google Play."
+          echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/tag/android-latest" >> "$GITHUB_STEP_SUMMARY"

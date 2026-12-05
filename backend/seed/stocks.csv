@@ -385,27 +385,87 @@ HDB,NYSE,HDFC Bank Ltd. (ADR),USD,Financials,,,true,37,0.013
 IBN,NYSE,ICICI Bank Ltd. (ADR),USD,Financials,,,true,31,0.013
 WIT,NYSE,Wipro Ltd. (ADR),USD,Information Technology,,,true,3,0.018
 MMYT,NASDAQ,MakeMyTrip Ltd.,USD,Consumer Discretionary,,,true,80,0.030
-ANTHROPIC,PRIVATE,Anthropic PBC,USD,Artificial Intelligence,,,true,220,0.030
-OPENAI,PRIVATE,OpenAI,USD,Artificial Intelligence,,,true,300,0.030
-SPACEX,PRIVATE,SpaceX (Space Exploration Technologies),USD,Aerospace,,,true,420,0.025
-STRIPE,PRIVATE,Stripe Inc.,USD,Financials,,,true,40,0.020
-DATABRICKS,PRIVATE,Databricks Inc.,USD,Information Technology,,,true,130,0.028
-BYTEDANCE,PRIVATE,ByteDance Ltd.,USD,Communication Services,,,true,200,0.025
-SHEIN,PRIVATE,Shein Group Ltd.,USD,Consumer Discretionary,,,true,70,0.028
-REVOLUT,PRIVATE,Revolut Ltd.,USD,Financials,,,true,80,0.030
-CANVA,PRIVATE,Canva Pty Ltd.,USD,Information Technology,,,true,100,0.025
-EPICGAMES,PRIVATE,Epic Games Inc.,USD,Communication Services,,,true,120,0.026
-ANDURIL,PRIVATE,Anduril Industries Inc.,USD,Aerospace,,,true,90,0.030
-SCALEAI,PRIVATE,Scale AI Inc.,USD,Artificial Intelligence,,,true,60,0.032
-PERPLEXITY,PRIVATE,Perplexity AI Inc.,USD,Artificial Intelligence,,,true,50,0.040
-MISTRAL,PRIVATE,Mistral AI,USD,Artificial Intelligence,,,true,60,0.035
-SSI,PRIVATE,Safe Superintelligence Inc.,USD,Artificial Intelligence,,,true,50,0.040
-CEREBRAS,PRIVATE,Cerebras Systems Inc.,USD,Information Technology,,,true,45,0.040
-WAYMO,PRIVATE,Waymo LLC,USD,Consumer Discretionary,,,true,110,0.028
-RIPPLE,PRIVATE,Ripple Labs Inc.,USD,Financials,,,true,15,0.040
-FANATICS,PRIVATE,Fanatics Inc.,USD,Consumer Discretionary,,,true,40,0.024
-PLAID,PRIVATE,Plaid Inc.,USD,Financials,,,true,30,0.028
-RIPPLING,PRIVATE,Rippling,USD,Information Technology,,,true,25,0.030
-NOTION,PRIVATE,Notion Labs Inc.,USD,Information Technology,,,true,35,0.028
-DISCORD,PRIVATE,Discord Inc.,USD,Communication Services,,,true,30,0.030
-ZEPTO,PRIVATE,Zepto (KiranaKart Technologies),USD,Consumer Discretionary,,,true,20,0.035
+ANTHROPIC,PRIVATE,Anthropic PBC,USD,Artificial Intelligence,,,false,220,0.030
+OPENAI,PRIVATE,OpenAI,USD,Artificial Intelligence,,,false,300,0.030
+SPACEX,PRIVATE,SpaceX (Space Exploration Technologies),USD,Aerospace,,,false,420,0.025
+STRIPE,PRIVATE,Stripe Inc.,USD,Financials,,,false,40,0.020
+DATABRICKS,PRIVATE,Databricks Inc.,USD,Information Technology,,,false,130,0.028
+BYTEDANCE,PRIVATE,ByteDance Ltd.,USD,Communication Services,,,false,200,0.025
+SHEIN,PRIVATE,Shein Group Ltd.,USD,Consumer Discretionary,,,false,70,0.028
+REVOLUT,PRIVATE,Revolut Ltd.,USD,Financials,,,false,80,0.030
+CANVA,PRIVATE,Canva Pty Ltd.,USD,Information Technology,,,false,100,0.025
+EPICGAMES,PRIVATE,Epic Games Inc.,USD,Communication Services,,,false,120,0.026
+ANDURIL,PRIVATE,Anduril Industries Inc.,USD,Aerospace,,,false,90,0.030
+SCALEAI,PRIVATE,Scale AI Inc.,USD,Artificial Intelligence,,,false,60,0.032
+PERPLEXITY,PRIVATE,Perplexity AI Inc.,USD,Artificial Intelligence,,,false,50,0.040
+MISTRAL,PRIVATE,Mistral AI,USD,Artificial Intelligence,,,false,60,0.035
+SSI,PRIVATE,Safe Superintelligence Inc.,USD,Artificial Intelligence,,,false,50,0.040
+CEREBRAS,PRIVATE,Cerebras Systems Inc.,USD,Information Technology,,,false,45,0.040
+WAYMO,PRIVATE,Waymo LLC,USD,Consumer Discretionary,,,false,110,0.028
+RIPPLE,PRIVATE,Ripple Labs Inc.,USD,Financials,,,false,15,0.040
+FANATICS,PRIVATE,Fanatics Inc.,USD,Consumer Discretionary,,,false,40,0.024
+PLAID,PRIVATE,Plaid Inc.,USD,Financials,,,false,30,0.028
+RIPPLING,PRIVATE,Rippling,USD,Information Technology,,,false,25,0.030
+NOTION,PRIVATE,Notion Labs Inc.,USD,Information Technology,,,false,35,0.028
+DISCORD,PRIVATE,Discord Inc.,USD,Communication Services,,,false,30,0.030
+ZEPTO,PRIVATE,Zepto (KiranaKart Technologies),USD,Consumer Discretionary,,,false,20,0.035
+SHEL,NYSE,Shell plc,USD,Energy,,,true,72,0.014
+BP,NYSE,BP plc,USD,Energy,,,true,36,0.016
+TTE,NYSE,TotalEnergies SE,USD,Energy,,,true,62,0.014
+UL,NYSE,Unilever plc,USD,Consumer Staples,,,true,62,0.011
+NVS,NYSE,Novartis AG,USD,Health Care,,,true,125,0.012
+SAP,NYSE,SAP SE,USD,Information Technology,,,true,270,0.017
+HMC,NYSE,Honda Motor Co.,USD,Consumer Discretionary,,,true,31,0.016
+RIO,NYSE,Rio Tinto Group,USD,Materials,,,true,68,0.018
+BHP,NYSE,BHP Group,USD,Materials,,,true,55,0.018
+VALE,NYSE,Vale S.A.,USD,Materials,,,true,11.5,0.022
+HSBC,NYSE,HSBC Holdings plc,USD,Financials,,,true,70,0.015
+MUFG,NYSE,Mitsubishi UFJ Financial Group,USD,Financials,,,true,15,0.018
+ADP,NASDAQ,Automatic Data Processing,USD,Industrials,,,true,300,0.012
+TJX,NYSE,TJX Companies,USD,Consumer Discretionary,,,true,140,0.013
+ORLY,NASDAQ,O'Reilly Automotive,USD,Consumer Discretionary,,,true,98,0.014
+AZO,NYSE,AutoZone,USD,Consumer Discretionary,,,true,3900,0.014
+CTAS,NASDAQ,Cintas Corporation,USD,Industrials,,,true,210,0.014
+MSCI,NYSE,MSCI Inc.,USD,Financials,,,true,580,0.016
+LOGI,NASDAQ,Logitech International,USD,Information Technology,,,true,100,0.018
+NOK,NYSE,Nokia Oyj,USD,Information Technology,,,true,6,0.020
+ERIC,NASDAQ,Ericsson,USD,Information Technology,,,true,9,0.019
+BB,NYSE,BlackBerry Limited,USD,Information Technology,,,true,4,0.030
+KR,NYSE,Kroger Co.,USD,Consumer Staples,,,true,67,0.013
+DG,NYSE,Dollar General,USD,Consumer Staples,,,true,110,0.020
+DLTR,NASDAQ,Dollar Tree,USD,Consumer Staples,,,true,110,0.020
+BBY,NYSE,Best Buy Co.,USD,Consumer Discretionary,,,true,75,0.019
+ULTA,NASDAQ,Ulta Beauty,USD,Consumer Discretionary,,,true,520,0.018
+RL,NYSE,Ralph Lauren,USD,Consumer Discretionary,,,true,330,0.018
+TPR,NYSE,Tapestry Inc.,USD,Consumer Discretionary,,,true,110,0.020
+HAS,NASDAQ,Hasbro Inc.,USD,Consumer Discretionary,,,true,80,0.017
+MAT,NASDAQ,Mattel Inc.,USD,Consumer Discretionary,,,true,19,0.020
+NIFTY50,INDEX,NIFTY 50,INR,India,,Nifty 50|CNX Nifty|S&P CNX Nifty,true,26000,0.010
+SENSEX,INDEX,S&P BSE SENSEX (estimated from NIFTY 50),INR,India,,DERIVED:Nifty 50|CNX Nifty|S&P CNX Nifty:3.28,true,85300,0.010
+NIFTYNEXT50,INDEX,NIFTY Next 50,INR,India,,Nifty Next 50|CNX Nifty Junior|Nifty Junior,true,70000,0.010
+BANKNIFTY,INDEX,NIFTY Bank,INR,India,,Nifty Bank|Bank Nifty|CNX Bank,true,59000,0.010
+NIFTYIT,INDEX,NIFTY IT,INR,India,,Nifty IT|CNX IT|S&P CNX IT,true,37000,0.010
+NIFTY500,INDEX,NIFTY 500,INR,India,,Nifty 500|CNX 500|S&P CNX 500,true,24000,0.010
+NIFTYMIDCAP100,INDEX,NIFTY Midcap 100,INR,India,,Nifty Midcap 100|CNX Midcap|NIFTY MIDCAP 100,true,60000,0.010
+NIFTYSMLCAP100,INDEX,NIFTY Smallcap 100,INR,India,,Nifty Smallcap 100|CNX Smallcap|NIFTY SMALLCAP 100,true,18500,0.010
+NIFTYAUTO,INDEX,NIFTY Auto,INR,India,,Nifty Auto|CNX Auto,true,27000,0.010
+NIFTYPHARMA,INDEX,NIFTY Pharma,INR,India,,Nifty Pharma|CNX Pharma,true,22500,0.010
+NIFTYFMCG,INDEX,NIFTY FMCG,INR,India,,Nifty FMCG|CNX FMCG,true,56000,0.010
+NIFTYMETAL,INDEX,NIFTY Metal,INR,India,,Nifty Metal|CNX Metal,true,10000,0.010
+KOSPI,INDEX,KOSPI Composite,KRW,South Korea,,,true,4100,0.012
+KOSDAQ,INDEX,KOSDAQ Composite,KRW,South Korea,,,true,950,0.014
+NASDAQ,INDEX,NASDAQ Composite,USD,United States,,,true,23500,0.012
+NDX,INDEX,NASDAQ-100,USD,United States,,,true,25800,0.012
+SPX,INDEX,S&P 500,USD,United States,,,true,6900,0.010
+DJI,INDEX,Dow Jones Industrial Average,USD,United States,,,true,48500,0.009
+RUT,INDEX,Russell 2000,USD,United States,,,true,2500,0.014
+N225,INDEX,Nikkei 225,JPY,Japan,,,true,50000,0.012
+HSI,INDEX,Hang Seng Index,HKD,Hong Kong,,,true,26000,0.013
+SSEC,INDEX,Shanghai Composite,CNY,China,,,true,3900,0.011
+FTSE,INDEX,FTSE 100,GBP,United Kingdom,,,true,9800,0.009
+DAX,INDEX,DAX 40,EUR,Germany,,,true,24500,0.011
+CAC40,INDEX,CAC 40,EUR,France,,,true,8100,0.011
+SX5E,INDEX,EURO STOXX 50,EUR,Eurozone,,,true,5700,0.011
+ASX200,INDEX,S&P/ASX 200,AUD,Australia,,,true,8800,0.009
+TSX,INDEX,S&P/TSX Composite,CAD,Canada,,,true,30500,0.009
+IBOV,INDEX,Bovespa,BRL,Brazil,,,true,155000,0.013

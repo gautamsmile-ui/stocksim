@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.errors import NotFoundError
+from app.ingestion.corporate_actions import actions_for, adjust_bars
 from app.models import DailyMarketSnapshot, Exchange, Stock
 from app.repositories import market as repo
 from app.schemas import (
@@ -21,7 +22,7 @@ from app.schemas import (
     StockWithQuote,
 )
 
-RANGES = {"1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "ALL": None}
+RANGES = {"1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, "ALL": None}
 SORTS = {"symbol", "name", "change_percent", "-change_percent", "price", "-price"}
 
 
@@ -117,20 +118,19 @@ def stock_history(db: Session, stock: Stock, range_: str = "1Y") -> StockHistory
     anchor = snap.snapshot_date if snap else date.today()
     since = anchor - timedelta(days=days) if days else None
     prices = repo.price_history(db, stock.id, since)
+    # Back-adjust for splits, bonuses and demergers so long ranges compare like with like.
+    bars = adjust_bars(prices, actions_for(db, stock.id))
     return StockHistory(
         stock_id=stock.id,
         range=range_,
         source=prices[-1].source if prices else None,
-        points=[
-            PricePoint(trade_date=p.trade_date, open=p.open, high=p.high, low=p.low, close=p.close, volume=p.volume)
-            for p in prices
-        ],
+        points=[PricePoint(trade_date=b.d, open=b.o, high=b.h, low=b.l, close=b.c, volume=b.v) for b in bars],
     )
 
 
 def market_status(db: Session) -> MarketStatus:
     out = []
-    for mkt, exchanges in (("IN", (Exchange.NSE,)), ("US", repo.US_EXCHANGES)):
+    for mkt, exchanges in (("IN", (Exchange.NSE,)), ("US", repo.US_EXCHANGES), ("INDEX", (Exchange.INDEX,))):
         active = db.execute(
             select(func.count(Stock.id)).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges))
         ).scalar_one()
