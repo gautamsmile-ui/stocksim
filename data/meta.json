@@ -1,0 +1,24 @@
+{
+ "generated_at": "2026-12-05T00:35:37.559807+00:00",
+ "data_mode": "demo",
+ "sources": {
+  "demo": 20,
+  "nse_bhavcopy": 94
+ },
+ "markets": [
+  {
+   "market": "IN",
+   "latest_trade_date": "2026-12-04",
+   "stocks_with_data": 94,
+   "active_stocks": 94,
+   "demo_stocks": 0
+  },
+  {
+   "market": "US",
+   "latest_trade_date": "2026-12-04",
+   "stocks_with_data": 20,
+   "active_stocks": 20,
+   "demo_stocks": 20
+  }
+ ]
+}
