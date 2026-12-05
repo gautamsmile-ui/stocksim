@@ -9,6 +9,7 @@ const MARKETS = [
   { v: "", label: "All" },
   { v: "IN", label: "India (NSE)" },
   { v: "US", label: "U.S." },
+  { v: "PRIVATE", label: "Private cos." },
 ];
 const SORTS = [
   { v: "symbol", label: "Symbol" },
@@ -43,7 +44,12 @@ export default function Markets() {
   const sectors = useQuery({ queryKey: ["sectors"], queryFn: api.sectors, staleTime: Infinity });
   const { data, isLoading, error, isFetching } = useQuery({
     queryKey: ["stocks", market, sort, sector, params.get("q"), page],
-    queryFn: () => api.stocks({ q: params.get("q") ?? undefined, market, sort, sector, page, page_size: 25 }),
+    queryFn: () => api.stocks({
+      q: params.get("q") ?? undefined,
+      market: market === "PRIVATE" ? undefined : market,
+      exchange: market === "PRIVATE" ? "PRIVATE" : undefined,
+      sort, sector, page, page_size: 25,
+    }),
     placeholderData: keepPreviousData,
   });
 
@@ -56,9 +62,9 @@ export default function Markets() {
 
       <div className="card flex flex-col gap-3 lg:flex-row lg:items-center">
         <input className="input lg:max-w-xs" placeholder="Search symbol or company…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-        <div className="flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
+        <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {MARKETS.map((m) => (
-            <button key={m.v} className={`rounded-md px-3 py-1.5 ${market === m.v ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
+            <button key={m.v} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${market === m.v ? "bg-white shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
           ))}
         </div>
         <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Sector">
@@ -87,7 +93,7 @@ export default function Markets() {
                   {data.items.map((s) => (
                     <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(stockPath(s.exchange, s.symbol))}>
                       <td className="td">
-                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Synthetic demo prices">Demo</span>}</div>
+                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && s.exchange !== "PRIVATE" && <span className="pill bg-amber-100 text-amber-800" title="Simulated prices, not real market data">Sim</span>}</div>
                         <div className="max-w-[12rem] truncate text-xs text-slate-500 md:hidden">{s.company_name}</div>
                       </td>
                       <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>

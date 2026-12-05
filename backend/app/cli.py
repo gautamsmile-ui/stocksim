@@ -11,6 +11,7 @@ import argparse
 import csv
 import logging
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import select
@@ -37,8 +38,12 @@ def seed_stocks(path: Path) -> tuple[int, int]:
                 "provider_symbol": (row.get("provider_symbol") or "").strip() or None,
                 "is_active": (row.get("is_active") or "true").strip().lower() in {"1", "true", "yes"},
             }
-            if row.get("isin", "").strip():
+            if (row.get("isin") or "").strip():
                 fields["isin"] = row["isin"].strip()
+            if (row.get("reference_price") or "").strip():
+                fields["reference_price"] = Decimal(row["reference_price"].strip())
+            if (row.get("sim_volatility") or "").strip():
+                fields["sim_volatility"] = Decimal(row["sim_volatility"].strip())
             if stock is None:
                 db.add(Stock(symbol=symbol, exchange=exchange, **fields))
                 created += 1

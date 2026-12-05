@@ -6,9 +6,7 @@ from datetime import date
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import DailyMarketSnapshot, Exchange, Stock, StockPrice
-
-US_EXCHANGES = (Exchange.NASDAQ, Exchange.NYSE)
+from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, Stock, StockPrice
 
 
 def latest_snapshot_subquery():

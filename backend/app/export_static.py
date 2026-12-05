@@ -34,8 +34,10 @@ from app import models  # noqa: F401
 from app.cli import DEFAULT_SEED, seed_stocks
 from app.db import Base, get_engine, session_factory
 from app.ingestion.demo import DemoProvider
-from app.ingestion.service import refresh_snapshot, run_ingestion, upsert_prices
-from app.models import DailyMarketSnapshot, Exchange, Stock, StockPrice
+from app.config import get_settings
+from app.ingestion.nse_discovery import discover_nse_stocks
+from app.ingestion.service import build_providers, refresh_snapshot, run_ingestion, upsert_prices
+from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, Stock, StockPrice
 from app.repositories.market import latest_snapshots
 
 log = logging.getLogger("export_static")
@@ -77,7 +79,7 @@ def purge_demo_where_real_exists(db) -> None:
         db.commit()
 
 
-def export(out: Path) -> dict:
+def export(out: Path, discovery: dict | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     (out / "history").mkdir(exist_ok=True)
     with session_factory()() as db:
@@ -133,7 +135,7 @@ def export(out: Path) -> dict:
                 )
             )
         markets = []
-        for mkt, exs in (("IN", (Exchange.NSE,)), ("US", (Exchange.NASDAQ, Exchange.NYSE))):
+        for mkt, exs in (("IN", (Exchange.NSE,)), ("US", US_EXCHANGES)):
             mrows = [r for r in rows if r["exchange"] in {e.value for e in exs}]
             dates = [r["quote"]["snapshot_date"] for r in mrows if r["quote"]["snapshot_date"]]
             markets.append(
@@ -151,6 +153,7 @@ def export(out: Path) -> dict:
             "data_mode": "demo" if sources.get("demo") else "live",
             "sources": sources,
             "markets": markets,
+            "nse_discovery": discovery,
         }
         (out / "meta.json").write_text(json.dumps(meta, indent=1))
         return meta
@@ -165,28 +168,57 @@ def main() -> None:
 
     Base.metadata.create_all(get_engine())
     seed_stocks(DEFAULT_SEED)
+    settings = get_settings()
+    discovery: dict | None = None
     with session_factory()() as db:
-        if not args.skip_ingest and os.environ.get("MARKET_DATA_MODE", "live") == "live":
+        if not args.skip_ingest and settings.market_data_mode == "live":
+            providers = build_providers(settings)
             markets = [m.strip().upper() for m in os.environ.get("INGEST_MARKETS", "IN,US").split(",") if m.strip()]
             for market in markets:
+                if market == "IN" and settings.nse_auto_discover:
+                    res = discover_nse_stocks(db, providers.india, settings.nse_auto_min_price)
+                    discovery = {
+                        "file_date": res.file_date.isoformat() if res.file_date else None,
+                        "min_price": str(settings.nse_auto_min_price),
+                        "eq_rows": res.eq_rows,
+                        "eligible": res.eligible,
+                        "added": len(res.added),
+                        "skipped_funds": res.skipped_funds,
+                        "instrument_types": res.instrument_types,
+                    }
+                # Private companies are never fetched: they are always simulated.
                 exchanges = (Exchange.NSE,) if market == "IN" else (Exchange.NASDAQ, Exchange.NYSE)
-                n_real = db.execute(
-                    select(func.count(StockPrice.id))
-                    .join(Stock, Stock.id == StockPrice.stock_id)
-                    .where(StockPrice.source != "demo", Stock.exchange.in_(exchanges))
-                ).scalar_one()
-                # First run (or after cache loss): backfill a year; afterwards only the last week.
-                days = 400 if n_real == 0 else None
-                run = run_ingestion(db, market=market, trigger="github-actions", backfill_days=days)
-                log.info("%s ingestion: %s ok=%s failed=%s", market, run.status, run.symbols_ok, run.symbols_failed)
-                for sym, err in list((run.errors or {}).items())[:10]:
+                active = {
+                    s for (s,) in db.execute(
+                        select(Stock.symbol).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges))
+                    )
+                }
+                with_real = {
+                    s for (s,) in db.execute(
+                        select(Stock.symbol).join(StockPrice, StockPrice.stock_id == Stock.id)
+                        .where(StockPrice.source != "demo", Stock.exchange.in_(exchanges)).distinct()
+                    )
+                }
+                missing = sorted(active - with_real)
+                run = None
+                if missing:
+                    # New stocks (or first run): load a year of history for just those symbols.
+                    run = run_ingestion(
+                        db, market=market, trigger="github-actions", backfill_days=400, symbols=missing, providers=providers
+                    )
+                    log.info("%s backfill of %d new stocks: %s ok=%s failed=%s",
+                             market, len(missing), run.status, run.symbols_ok, run.symbols_failed)
+                if len(missing) < len(active):
+                    run = run_ingestion(db, market=market, trigger="github-actions", providers=providers)
+                    log.info("%s daily update: %s ok=%s failed=%s", market, run.status, run.symbols_ok, run.symbols_failed)
+                for sym, err in list(((run and run.errors) or {}).items())[:10]:
                     log.warning("  %s: %s", sym, err)
         purge_demo_where_real_exists(db)
         if os.environ.get("ALLOW_DEMO_FALLBACK", "true").lower() in {"1", "true", "yes"}:
             filled = demo_fill(db)
             if filled:
-                log.warning("Demo prices used for %d stocks without real data", len(filled))
-    meta = export(args.out)
+                log.warning("Simulated prices used for %d stocks without real data", len(filled))
+    meta = export(args.out, discovery)
     log.info("Exported: %s", json.dumps(meta))
 
 

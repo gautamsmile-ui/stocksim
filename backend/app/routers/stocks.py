@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["market"], dependencies=[Depends(get_cur
 def list_stocks(
     q: str | None = Query(None, max_length=100, description="Search symbol or company name"),
     market: Literal["IN", "US"] | None = None,
-    exchange: Literal["NSE", "NASDAQ", "NYSE"] | None = None,
+    exchange: Literal["NSE", "NASDAQ", "NYSE", "PRIVATE"] | None = None,
     sector: str | None = Query(None, max_length=100),
     sort: Literal["symbol", "name", "change_percent", "-change_percent", "price", "-price"] = "symbol",
     page: int = Query(1, ge=1),

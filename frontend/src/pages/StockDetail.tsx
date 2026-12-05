@@ -39,9 +39,14 @@ export default function StockDetail() {
             <h1 className="text-2xl font-semibold">{s.symbol}</h1>
             <ExchangeBadge exchange={s.exchange} />
             {!s.is_active && <span className="pill bg-slate-200 text-slate-600">Inactive</span>}
-            {history.data?.source === "demo" && <span className="pill bg-amber-100 text-amber-800">Demo prices</span>}
+            {history.data?.source === "demo" && <span className="pill bg-amber-100 text-amber-800">Simulated prices</span>}
           </div>
           <p className="text-slate-600">{s.company_name}</p>
+          {s.exchange === "PRIVATE" && (
+            <p className="mt-1 max-w-xl rounded-lg bg-fuchsia-50 px-3 py-1.5 text-xs text-fuchsia-800">
+              Private company: not listed on any stock exchange. Its share price here is simulated for fun and is not a real valuation.
+            </p>
+          )}
           <p className="text-xs text-slate-500">
             {s.sector ?? "Sector n/a"} · Trades in {s.currency} ({currencySymbol(s.currency)}){s.isin ? ` · ISIN ${s.isin}` : ""}
           </p>
@@ -75,7 +80,7 @@ export default function StockDetail() {
             )}
             {history.data?.source && (
               <p className="mt-2 text-xs text-slate-400">
-                Source: {history.data.source === "nse_bhavcopy" ? "NSE bhavcopy" : history.data.source === "alpha_vantage" ? "Alpha Vantage" : history.data.source === "demo" ? "synthetic demo data (not real prices)" : history.data.source}
+                Source: {history.data.source === "nse_bhavcopy" ? "NSE bhavcopy" : history.data.source === "alpha_vantage" ? "Alpha Vantage" : history.data.source === "demo" ? "simulated prices (not real market data)" : history.data.source}
               </p>
             )}
           </div>

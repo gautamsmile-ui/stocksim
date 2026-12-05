@@ -27,7 +27,6 @@ from app.models import DailyMarketSnapshot, Exchange, IngestionRun, Stock, Stock
 
 log = logging.getLogger(__name__)
 
-US_EXCHANGES = (Exchange.NASDAQ, Exchange.NYSE)
 DAILY_LOOKBACK_DAYS = 7  # re-check the last week so a missed run self-heals
 
 
@@ -197,7 +196,11 @@ def run_ingestion(
     if market in {"ALL", "IN"}:
         groups.append(("IN", providers.india, (Exchange.NSE,)))
     if market in {"ALL", "US"}:
-        groups.append(("US", providers.us, US_EXCHANGES))
+        groups.append(("US", providers.us, (Exchange.NASDAQ, Exchange.NYSE)))
+        # Private companies have no market data anywhere: their prices are always simulated.
+        from app.ingestion.demo import DemoProvider
+
+        groups.append(("US", DemoProvider(), (Exchange.PRIVATE,)))
 
     try:
         for mkt, provider, exchanges in groups:

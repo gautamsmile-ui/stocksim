@@ -4,8 +4,9 @@
 # - After the U.S. close (23:40 UTC, Mon–Fri): fetch Alpha Vantage daily bars.
 # - On every push to main and on manual "Run workflow": rebuild the site.
 #
-# Optional repository secret: ALPHA_VANTAGE_API_KEY (Settings → Secrets and variables → Actions).
-# Stocks without real data show clearly-labelled demo prices until real data arrives.
+# Indian stocks: real NSE end-of-day data. Every NSE equity trading at or above
+# NSE_AUTO_MIN_PRICE is added automatically, with a year of history.
+# U.S. stocks and private companies: simulated prices (clearly labelled in the app).
 name: Update prices & deploy site
 
 on:
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "40 14 * * 1-5"
-    - cron: "40 23 * * 1-5"
+    - cron: "40 23 * * 1-5"  # catches bhavcopies NSE publishes late
 
 permissions:
   contents: write
@@ -26,17 +27,17 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       DATABASE_URL: sqlite:///data_cache/stocksim.db
       DATA_CACHE_DIR: data_cache
       MARKET_DATA_MODE: live
       ALLOW_DEMO_FALLBACK: "true"
-      ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
-      ALPHA_VANTAGE_FULL_HISTORY: "false"
       HTTP_MAX_RETRIES: "2"
-      # Scheduled runs fetch only the market that just closed (keeps Alpha Vantage within 25 requests/day).
-      INGEST_MARKETS: ${{ github.event.schedule == '40 14 * * 1-5' && 'IN' || github.event.schedule == '40 23 * * 1-5' && 'US' || 'IN,US' }}
+      # Only India is fetched from a real source; U.S. and private companies are simulated.
+      INGEST_MARKETS: IN
+      NSE_AUTO_DISCOVER: "true"
+      NSE_AUTO_MIN_PRICE: "100"
     steps:
       - uses: actions/checkout@v4
 
@@ -50,8 +51,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: backend/data_cache
-          key: stocksim-prices-${{ github.run_id }}
-          restore-keys: stocksim-prices-
+          key: stocksim-prices-v2-${{ github.run_id }}
+          restore-keys: stocksim-prices-v2-
 
       - name: Fetch prices and export data files
         working-directory: backend

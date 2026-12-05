@@ -12,7 +12,7 @@ export interface Quote {
   change_percent: Dec | null;
 }
 export interface Stock {
-  id: number; symbol: string; exchange: "NSE" | "NASDAQ" | "NYSE"; company_name: string; currency: string;
+  id: number; symbol: string; exchange: "NSE" | "NASDAQ" | "NYSE" | "PRIVATE"; company_name: string; currency: string;
   sector: string | null; isin: string | null; is_active: boolean; market: "IN" | "US"; quote: Quote;
   source?: string | null; // static edition only: data source of the latest price
 }

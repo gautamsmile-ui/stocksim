@@ -45,7 +45,7 @@ const serverApi = {
   login: (email: string, password: string) => request<TokenResponse>("POST", "/api/auth/login", { email, password }),
   me: () => request<User>("GET", "/api/auth/me"),
 
-  stocks: (p: { q?: string; market?: string; sector?: string; sort?: string; page?: number; page_size?: number }) =>
+  stocks: (p: { q?: string; market?: string; exchange?: string; sector?: string; sort?: string; page?: number; page_size?: number }) =>
     request<Page<Stock>>("GET", "/api/stocks", undefined, p),
   sectors: () => request<string[]>("GET", "/api/stocks/sectors"),
   stock: (exchange: string, symbol: string) => request<Stock>("GET", `/api/stocks/${enc(exchange)}/${enc(symbol)}`),

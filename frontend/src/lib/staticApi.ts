@@ -319,10 +319,11 @@ export const staticApi = {
   },
   me: async (): Promise<User> => toUser(currentUser()),
 
-  stocks: async (p: { q?: string; market?: string; sector?: string; sort?: string; page?: number; page_size?: number }): Promise<Page<Stock>> => {
+  stocks: async (p: { q?: string; market?: string; exchange?: string; sector?: string; sort?: string; page?: number; page_size?: number }): Promise<Page<Stock>> => {
     let list = (await allStocks()).filter((s) => s.is_active);
     if (p.q) { const q = p.q.trim().toLowerCase(); list = list.filter((s) => s.symbol.toLowerCase().includes(q) || s.company_name.toLowerCase().includes(q)); }
     if (p.market) list = list.filter((s) => s.market === p.market);
+    if (p.exchange) list = list.filter((s) => s.exchange === p.exchange);
     if (p.sector) list = list.filter((s) => s.sector === p.sector);
     const num = (v: string | null) => (v === null ? null : Number(v));
     const by = (f: (s: Stock) => number | null, dir: 1 | -1) => (a: Stock, b: Stock) => {

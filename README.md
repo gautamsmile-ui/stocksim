@@ -234,8 +234,15 @@ display symbol. Then backfill the new symbols:
 python -m app.cli backfill --symbols NEWSYM
 ```
 
-The universe covers the NIFTY 50 constituents plus other liquid large caps (94 NSE stocks) and 20 major U.S.
-stocks. Index membership changes over time, so review the list periodically. For example, the Tata Motors
+**Universe.** The seed file holds 94 curated NSE large caps, about 290 U.S. stocks (mega caps down to niche
+names) and 24 private companies (Anthropic, OpenAI, SpaceX, Stripe…, exchange `PRIVATE`). With
+`NSE_AUTO_DISCOVER=true` (on in the GitHub workflow), every NSE equity in the EQ series that trades at or above
+`NSE_AUTO_MIN_PRICE` (₹100) is added automatically from the bhavcopy, with a year of history. ETFs and funds are skipped.
+
+**Simulated prices.** Private companies, and in the GitHub edition all U.S. stocks, use the deterministic
+simulator in `app/ingestion/demo.py`. It runs a mean-reverting random walk anchored to each stock's
+`reference_price`, scaled by its `sim_volatility`, with roughly yearly 8–15% crash days and occasional jumps.
+These prices are labelled "Simulated" everywhere in the app. Index membership changes over time, so review the list periodically. For example, the Tata Motors
 demerger produced `TMPV` and `TMCV`, and Zomato is now `ETERNAL`.
 
 ---

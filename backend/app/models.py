@@ -44,6 +44,10 @@ class Exchange(str, enum.Enum):
     NSE = "NSE"
     NASDAQ = "NASDAQ"
     NYSE = "NYSE"
+    PRIVATE = "PRIVATE"  # unlisted company: prices are always simulated
+
+
+US_EXCHANGES = (Exchange.NASDAQ, Exchange.NYSE, Exchange.PRIVATE)
 
 
 class TransactionType(str, enum.Enum):
@@ -98,6 +102,10 @@ class Stock(Base):
     # data vendor (e.g. "BRK-B" for "BRK.B").
     isin: Mapped[str | None] = mapped_column(String(12), nullable=True, index=True)
     provider_symbol: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Used only by the simulated-price generator: the approximate price level the
+    # simulation is anchored to, and the typical daily volatility (e.g. 0.02 = 2%).
+    reference_price: Mapped[Decimal | None] = mapped_column(PRICE, nullable=True)
+    sim_volatility: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

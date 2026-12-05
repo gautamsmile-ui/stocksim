@@ -21,8 +21,8 @@ function DataStatusPanel() {
             <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : "U.S."}</div>
             <div className="font-medium">Latest close: {date(m.latest_trade_date)}</div>
             <div className="text-xs text-slate-500">
-              {m.stocks_with_data - (m.demo_stocks ?? 0)} of {m.active_stocks} stocks on real data
-              {m.demo_stocks ? ` · ${m.demo_stocks} on demo prices` : ""}
+              {m.active_stocks} stocks
+              {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks} with simulated prices` : " · real end-of-day prices"}
             </div>
           </div>
         ))}

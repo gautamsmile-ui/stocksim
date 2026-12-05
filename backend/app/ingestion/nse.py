@@ -85,6 +85,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
         r = {k.strip(): (v or "").strip() for k, v in raw.items() if k}
         if udiff:
             symbol, series, isin = r.get("TckrSymb"), r.get("SctySrs"), r.get("ISIN")
+            name, itype = r.get("FinInstrmNm") or None, r.get("FinInstrmTp") or None
             o, h, l, c = (_dec(r.get(k)) for k in ("OpnPric", "HghPric", "LwPric", "ClsPric"))
             vol = _dec(r.get("TtlTradgVol"))
             dstr = r.get("TradDt")
@@ -94,6 +95,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
                 td = expected_date
         else:
             symbol, series, isin = r.get("SYMBOL"), r.get("SERIES"), r.get("ISIN")
+            name, itype = None, None
             o, h, l, c = (_dec(r.get(k)) for k in ("OPEN", "HIGH", "LOW", "CLOSE"))
             vol = _dec(r.get("TOTTRDQTY"))
             dstr = r.get("TIMESTAMP")
@@ -113,6 +115,8 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             "close": c,
             "volume": int(vol or 0),
             "trade_date": td,
+            "name": name,
+            "instrument_type": itype,
         }
         existing = out.get(symbol)
         if existing is None or PREFERRED_SERIES.index(series) < PREFERRED_SERIES.index(existing["series"]):

@@ -1,115 +1,411 @@
-symbol,exchange,company_name,currency,sector,isin,provider_symbol,is_active
-ADANIENT,NSE,Adani Enterprises Ltd,INR,Metals & Mining,,,true
-ADANIPORTS,NSE,Adani Ports and Special Economic Zone Ltd,INR,Services,,,true
-APOLLOHOSP,NSE,Apollo Hospitals Enterprise Ltd,INR,Healthcare,,,true
-ASIANPAINT,NSE,Asian Paints Ltd,INR,Consumer Durables,,,true
-AXISBANK,NSE,Axis Bank Ltd,INR,Financial Services,,,true
-BAJAJ-AUTO,NSE,Bajaj Auto Ltd,INR,Automobile,,,true
-BAJFINANCE,NSE,Bajaj Finance Ltd,INR,Financial Services,,,true
-BAJAJFINSV,NSE,Bajaj Finserv Ltd,INR,Financial Services,,,true
-BEL,NSE,Bharat Electronics Ltd,INR,Capital Goods,,,true
-BHARTIARTL,NSE,Bharti Airtel Ltd,INR,Telecommunication,,,true
-CIPLA,NSE,Cipla Ltd,INR,Healthcare,,,true
-COALINDIA,NSE,Coal India Ltd,INR,Oil Gas & Consumable Fuels,,,true
-DRREDDY,NSE,Dr. Reddy's Laboratories Ltd,INR,Healthcare,,,true
-EICHERMOT,NSE,Eicher Motors Ltd,INR,Automobile,,,true
-ETERNAL,NSE,Eternal Ltd (Zomato),INR,Consumer Services,,,true
-GRASIM,NSE,Grasim Industries Ltd,INR,Construction Materials,,,true
-HCLTECH,NSE,HCL Technologies Ltd,INR,Information Technology,,,true
-HDFCBANK,NSE,HDFC Bank Ltd,INR,Financial Services,,,true
-HDFCLIFE,NSE,HDFC Life Insurance Company Ltd,INR,Financial Services,,,true
-HEROMOTOCO,NSE,Hero MotoCorp Ltd,INR,Automobile,,,true
-HINDALCO,NSE,Hindalco Industries Ltd,INR,Metals & Mining,,,true
-HINDUNILVR,NSE,Hindustan Unilever Ltd,INR,FMCG,,,true
-ICICIBANK,NSE,ICICI Bank Ltd,INR,Financial Services,,,true
-INDIGO,NSE,InterGlobe Aviation Ltd,INR,Services,,,true
-INDUSINDBK,NSE,IndusInd Bank Ltd,INR,Financial Services,,,true
-INFY,NSE,Infosys Ltd,INR,Information Technology,,,true
-ITC,NSE,ITC Ltd,INR,FMCG,,,true
-JIOFIN,NSE,Jio Financial Services Ltd,INR,Financial Services,,,true
-JSWSTEEL,NSE,JSW Steel Ltd,INR,Metals & Mining,,,true
-KOTAKBANK,NSE,Kotak Mahindra Bank Ltd,INR,Financial Services,,,true
-LT,NSE,Larsen & Toubro Ltd,INR,Construction,,,true
-M&M,NSE,Mahindra & Mahindra Ltd,INR,Automobile,,,true
-MARUTI,NSE,Maruti Suzuki India Ltd,INR,Automobile,,,true
-MAXHEALTH,NSE,Max Healthcare Institute Ltd,INR,Healthcare,,,true
-NESTLEIND,NSE,Nestle India Ltd,INR,FMCG,,,true
-NTPC,NSE,NTPC Ltd,INR,Power,,,true
-ONGC,NSE,Oil & Natural Gas Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
-POWERGRID,NSE,Power Grid Corporation of India Ltd,INR,Power,,,true
-RELIANCE,NSE,Reliance Industries Ltd,INR,Oil Gas & Consumable Fuels,,,true
-SBILIFE,NSE,SBI Life Insurance Company Ltd,INR,Financial Services,,,true
-SBIN,NSE,State Bank of India,INR,Financial Services,,,true
-SHRIRAMFIN,NSE,Shriram Finance Ltd,INR,Financial Services,,,true
-SUNPHARMA,NSE,Sun Pharmaceutical Industries Ltd,INR,Healthcare,,,true
-TATACONSUM,NSE,Tata Consumer Products Ltd,INR,FMCG,,,true
-TMPV,NSE,Tata Motors Passenger Vehicles Ltd,INR,Automobile,,,true
-TMCV,NSE,Tata Motors Ltd (Commercial Vehicles),INR,Automobile,,,true
-TATASTEEL,NSE,Tata Steel Ltd,INR,Metals & Mining,,,true
-TCS,NSE,Tata Consultancy Services Ltd,INR,Information Technology,,,true
-TECHM,NSE,Tech Mahindra Ltd,INR,Information Technology,,,true
-TITAN,NSE,Titan Company Ltd,INR,Consumer Durables,,,true
-TRENT,NSE,Trent Ltd,INR,Consumer Services,,,true
-ULTRACEMCO,NSE,UltraTech Cement Ltd,INR,Construction Materials,,,true
-WIPRO,NSE,Wipro Ltd,INR,Information Technology,,,true
-ABB,NSE,ABB India Ltd,INR,Capital Goods,,,true
-ADANIGREEN,NSE,Adani Green Energy Ltd,INR,Power,,,true
-ADANIPOWER,NSE,Adani Power Ltd,INR,Power,,,true
-AMBUJACEM,NSE,Ambuja Cements Ltd,INR,Construction Materials,,,true
-BANKBARODA,NSE,Bank of Baroda,INR,Financial Services,,,true
-BPCL,NSE,Bharat Petroleum Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
-BRITANNIA,NSE,Britannia Industries Ltd,INR,FMCG,,,true
-CANBK,NSE,Canara Bank,INR,Financial Services,,,true
-CGPOWER,NSE,CG Power and Industrial Solutions Ltd,INR,Capital Goods,,,true
-CHOLAFIN,NSE,Cholamandalam Investment and Finance Company Ltd,INR,Financial Services,,,true
-DABUR,NSE,Dabur India Ltd,INR,FMCG,,,true
-DIVISLAB,NSE,Divi's Laboratories Ltd,INR,Healthcare,,,true
-DLF,NSE,DLF Ltd,INR,Realty,,,true
-DMART,NSE,Avenue Supermarts Ltd,INR,Consumer Services,,,true
-GAIL,NSE,GAIL (India) Ltd,INR,Oil Gas & Consumable Fuels,,,true
-GODREJCP,NSE,Godrej Consumer Products Ltd,INR,FMCG,,,true
-HAL,NSE,Hindustan Aeronautics Ltd,INR,Capital Goods,,,true
-HAVELLS,NSE,Havells India Ltd,INR,Consumer Durables,,,true
-HINDZINC,NSE,Hindustan Zinc Ltd,INR,Metals & Mining,,,true
-ICICIGI,NSE,ICICI Lombard General Insurance Company Ltd,INR,Financial Services,,,true
-ICICIPRULI,NSE,ICICI Prudential Life Insurance Company Ltd,INR,Financial Services,,,true
-IOC,NSE,Indian Oil Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true
-IRFC,NSE,Indian Railway Finance Corporation Ltd,INR,Financial Services,,,true
-LICI,NSE,Life Insurance Corporation of India,INR,Financial Services,,,true
-LODHA,NSE,Lodha Developers Ltd,INR,Realty,,,true
-LTIM,NSE,LTIMindtree Ltd,INR,Information Technology,,,true
-MOTHERSON,NSE,Samvardhana Motherson International Ltd,INR,Automobile,,,true
-NAUKRI,NSE,Info Edge (India) Ltd,INR,Consumer Services,,,true
-PFC,NSE,Power Finance Corporation Ltd,INR,Financial Services,,,true
-PIDILITIND,NSE,Pidilite Industries Ltd,INR,Chemicals,,,true
-PNB,NSE,Punjab National Bank,INR,Financial Services,,,true
-POLYCAB,NSE,Polycab India Ltd,INR,Capital Goods,,,true
-RECLTD,NSE,REC Ltd,INR,Financial Services,,,true
-SIEMENS,NSE,Siemens Ltd,INR,Capital Goods,,,true
-TATAPOWER,NSE,Tata Power Company Ltd,INR,Power,,,true
-TORNTPHARM,NSE,Torrent Pharmaceuticals Ltd,INR,Healthcare,,,true
-TVSMOTOR,NSE,TVS Motor Company Ltd,INR,Automobile,,,true
-UNITDSPR,NSE,United Spirits Ltd,INR,FMCG,,,true
-VBL,NSE,Varun Beverages Ltd,INR,FMCG,,,true
-VEDL,NSE,Vedanta Ltd,INR,Metals & Mining,,,true
-ZYDUSLIFE,NSE,Zydus Lifesciences Ltd,INR,Healthcare,,,true
-AAPL,NASDAQ,Apple Inc.,USD,Information Technology,,,true
-MSFT,NASDAQ,Microsoft Corporation,USD,Information Technology,,,true
-GOOGL,NASDAQ,Alphabet Inc. (Class A),USD,Communication Services,,,true
-AMZN,NASDAQ,Amazon.com Inc.,USD,Consumer Discretionary,,,true
-NVDA,NASDAQ,NVIDIA Corporation,USD,Information Technology,,,true
-META,NASDAQ,Meta Platforms Inc.,USD,Communication Services,,,true
-TSLA,NASDAQ,Tesla Inc.,USD,Consumer Discretionary,,,true
-JPM,NYSE,JPMorgan Chase & Co.,USD,Financials,,,true
-V,NYSE,Visa Inc.,USD,Financials,,,true
-UNH,NYSE,UnitedHealth Group Inc.,USD,Health Care,,,true
-AVGO,NASDAQ,Broadcom Inc.,USD,Information Technology,,,true
-NFLX,NASDAQ,Netflix Inc.,USD,Communication Services,,,true
-COST,NASDAQ,Costco Wholesale Corporation,USD,Consumer Staples,,,true
-AMD,NASDAQ,Advanced Micro Devices Inc.,USD,Information Technology,,,true
-WMT,NASDAQ,Walmart Inc.,USD,Consumer Staples,,,true
-MA,NYSE,Mastercard Inc.,USD,Financials,,,true
-JNJ,NYSE,Johnson & Johnson,USD,Health Care,,,true
-XOM,NYSE,Exxon Mobil Corporation,USD,Energy,,,true
-ORCL,NYSE,Oracle Corporation,USD,Information Technology,,,true
-KO,NYSE,The Coca-Cola Company,USD,Consumer Staples,,,true
+symbol,exchange,company_name,currency,sector,isin,provider_symbol,is_active,reference_price,sim_volatility
+ADANIENT,NSE,Adani Enterprises Ltd,INR,Metals & Mining,,,true,,
+ADANIPORTS,NSE,Adani Ports and Special Economic Zone Ltd,INR,Services,,,true,,
+APOLLOHOSP,NSE,Apollo Hospitals Enterprise Ltd,INR,Healthcare,,,true,,
+ASIANPAINT,NSE,Asian Paints Ltd,INR,Consumer Durables,,,true,,
+AXISBANK,NSE,Axis Bank Ltd,INR,Financial Services,,,true,,
+BAJAJ-AUTO,NSE,Bajaj Auto Ltd,INR,Automobile,,,true,,
+BAJFINANCE,NSE,Bajaj Finance Ltd,INR,Financial Services,,,true,,
+BAJAJFINSV,NSE,Bajaj Finserv Ltd,INR,Financial Services,,,true,,
+BEL,NSE,Bharat Electronics Ltd,INR,Capital Goods,,,true,,
+BHARTIARTL,NSE,Bharti Airtel Ltd,INR,Telecommunication,,,true,,
+CIPLA,NSE,Cipla Ltd,INR,Healthcare,,,true,,
+COALINDIA,NSE,Coal India Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+DRREDDY,NSE,Dr. Reddy's Laboratories Ltd,INR,Healthcare,,,true,,
+EICHERMOT,NSE,Eicher Motors Ltd,INR,Automobile,,,true,,
+ETERNAL,NSE,Eternal Ltd (Zomato),INR,Consumer Services,,,true,,
+GRASIM,NSE,Grasim Industries Ltd,INR,Construction Materials,,,true,,
+HCLTECH,NSE,HCL Technologies Ltd,INR,Information Technology,,,true,,
+HDFCBANK,NSE,HDFC Bank Ltd,INR,Financial Services,,,true,,
+HDFCLIFE,NSE,HDFC Life Insurance Company Ltd,INR,Financial Services,,,true,,
+HEROMOTOCO,NSE,Hero MotoCorp Ltd,INR,Automobile,,,true,,
+HINDALCO,NSE,Hindalco Industries Ltd,INR,Metals & Mining,,,true,,
+HINDUNILVR,NSE,Hindustan Unilever Ltd,INR,FMCG,,,true,,
+ICICIBANK,NSE,ICICI Bank Ltd,INR,Financial Services,,,true,,
+INDIGO,NSE,InterGlobe Aviation Ltd,INR,Services,,,true,,
+INDUSINDBK,NSE,IndusInd Bank Ltd,INR,Financial Services,,,true,,
+INFY,NSE,Infosys Ltd,INR,Information Technology,,,true,,
+ITC,NSE,ITC Ltd,INR,FMCG,,,true,,
+JIOFIN,NSE,Jio Financial Services Ltd,INR,Financial Services,,,true,,
+JSWSTEEL,NSE,JSW Steel Ltd,INR,Metals & Mining,,,true,,
+KOTAKBANK,NSE,Kotak Mahindra Bank Ltd,INR,Financial Services,,,true,,
+LT,NSE,Larsen & Toubro Ltd,INR,Construction,,,true,,
+M&M,NSE,Mahindra & Mahindra Ltd,INR,Automobile,,,true,,
+MARUTI,NSE,Maruti Suzuki India Ltd,INR,Automobile,,,true,,
+MAXHEALTH,NSE,Max Healthcare Institute Ltd,INR,Healthcare,,,true,,
+NESTLEIND,NSE,Nestle India Ltd,INR,FMCG,,,true,,
+NTPC,NSE,NTPC Ltd,INR,Power,,,true,,
+ONGC,NSE,Oil & Natural Gas Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+POWERGRID,NSE,Power Grid Corporation of India Ltd,INR,Power,,,true,,
+RELIANCE,NSE,Reliance Industries Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+SBILIFE,NSE,SBI Life Insurance Company Ltd,INR,Financial Services,,,true,,
+SBIN,NSE,State Bank of India,INR,Financial Services,,,true,,
+SHRIRAMFIN,NSE,Shriram Finance Ltd,INR,Financial Services,,,true,,
+SUNPHARMA,NSE,Sun Pharmaceutical Industries Ltd,INR,Healthcare,,,true,,
+TATACONSUM,NSE,Tata Consumer Products Ltd,INR,FMCG,,,true,,
+TMPV,NSE,Tata Motors Passenger Vehicles Ltd,INR,Automobile,,,true,,
+TMCV,NSE,Tata Motors Ltd (Commercial Vehicles),INR,Automobile,,,true,,
+TATASTEEL,NSE,Tata Steel Ltd,INR,Metals & Mining,,,true,,
+TCS,NSE,Tata Consultancy Services Ltd,INR,Information Technology,,,true,,
+TECHM,NSE,Tech Mahindra Ltd,INR,Information Technology,,,true,,
+TITAN,NSE,Titan Company Ltd,INR,Consumer Durables,,,true,,
+TRENT,NSE,Trent Ltd,INR,Consumer Services,,,true,,
+ULTRACEMCO,NSE,UltraTech Cement Ltd,INR,Construction Materials,,,true,,
+WIPRO,NSE,Wipro Ltd,INR,Information Technology,,,true,,
+ABB,NSE,ABB India Ltd,INR,Capital Goods,,,true,,
+ADANIGREEN,NSE,Adani Green Energy Ltd,INR,Power,,,true,,
+ADANIPOWER,NSE,Adani Power Ltd,INR,Power,,,true,,
+AMBUJACEM,NSE,Ambuja Cements Ltd,INR,Construction Materials,,,true,,
+BANKBARODA,NSE,Bank of Baroda,INR,Financial Services,,,true,,
+BPCL,NSE,Bharat Petroleum Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+BRITANNIA,NSE,Britannia Industries Ltd,INR,FMCG,,,true,,
+CANBK,NSE,Canara Bank,INR,Financial Services,,,true,,
+CGPOWER,NSE,CG Power and Industrial Solutions Ltd,INR,Capital Goods,,,true,,
+CHOLAFIN,NSE,Cholamandalam Investment and Finance Company Ltd,INR,Financial Services,,,true,,
+DABUR,NSE,Dabur India Ltd,INR,FMCG,,,true,,
+DIVISLAB,NSE,Divi's Laboratories Ltd,INR,Healthcare,,,true,,
+DLF,NSE,DLF Ltd,INR,Realty,,,true,,
+DMART,NSE,Avenue Supermarts Ltd,INR,Consumer Services,,,true,,
+GAIL,NSE,GAIL (India) Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+GODREJCP,NSE,Godrej Consumer Products Ltd,INR,FMCG,,,true,,
+HAL,NSE,Hindustan Aeronautics Ltd,INR,Capital Goods,,,true,,
+HAVELLS,NSE,Havells India Ltd,INR,Consumer Durables,,,true,,
+HINDZINC,NSE,Hindustan Zinc Ltd,INR,Metals & Mining,,,true,,
+ICICIGI,NSE,ICICI Lombard General Insurance Company Ltd,INR,Financial Services,,,true,,
+ICICIPRULI,NSE,ICICI Prudential Life Insurance Company Ltd,INR,Financial Services,,,true,,
+IOC,NSE,Indian Oil Corporation Ltd,INR,Oil Gas & Consumable Fuels,,,true,,
+IRFC,NSE,Indian Railway Finance Corporation Ltd,INR,Financial Services,,,true,,
+LICI,NSE,Life Insurance Corporation of India,INR,Financial Services,,,true,,
+LODHA,NSE,Lodha Developers Ltd,INR,Realty,,,true,,
+LTIM,NSE,LTIMindtree Ltd,INR,Information Technology,,,true,,
+MOTHERSON,NSE,Samvardhana Motherson International Ltd,INR,Automobile,,,true,,
+NAUKRI,NSE,Info Edge (India) Ltd,INR,Consumer Services,,,true,,
+PFC,NSE,Power Finance Corporation Ltd,INR,Financial Services,,,true,,
+PIDILITIND,NSE,Pidilite Industries Ltd,INR,Chemicals,,,true,,
+PNB,NSE,Punjab National Bank,INR,Financial Services,,,true,,
+POLYCAB,NSE,Polycab India Ltd,INR,Capital Goods,,,true,,
+RECLTD,NSE,REC Ltd,INR,Financial Services,,,true,,
+SIEMENS,NSE,Siemens Ltd,INR,Capital Goods,,,true,,
+TATAPOWER,NSE,Tata Power Company Ltd,INR,Power,,,true,,
+TORNTPHARM,NSE,Torrent Pharmaceuticals Ltd,INR,Healthcare,,,true,,
+TVSMOTOR,NSE,TVS Motor Company Ltd,INR,Automobile,,,true,,
+UNITDSPR,NSE,United Spirits Ltd,INR,FMCG,,,true,,
+VBL,NSE,Varun Beverages Ltd,INR,FMCG,,,true,,
+VEDL,NSE,Vedanta Ltd,INR,Metals & Mining,,,true,,
+ZYDUSLIFE,NSE,Zydus Lifesciences Ltd,INR,Healthcare,,,true,,
+AAPL,NASDAQ,Apple Inc.,USD,Information Technology,,,true,270,0.015
+MSFT,NASDAQ,Microsoft Corporation,USD,Information Technology,,,true,480,0.014
+GOOGL,NASDAQ,Alphabet Inc. (Class A),USD,Communication Services,,,true,300,0.018
+GOOG,NASDAQ,Alphabet Inc. (Class C),USD,Communication Services,,,true,302,0.018
+AMZN,NASDAQ,Amazon.com Inc.,USD,Consumer Discretionary,,,true,230,0.019
+NVDA,NASDAQ,NVIDIA Corporation,USD,Information Technology,,,true,185,0.028
+META,NASDAQ,Meta Platforms Inc.,USD,Communication Services,,,true,650,0.022
+TSLA,NASDAQ,Tesla Inc.,USD,Consumer Discretionary,,,true,430,0.035
+AVGO,NASDAQ,Broadcom Inc.,USD,Information Technology,,,true,350,0.026
+BRK.A,NYSE,Berkshire Hathaway Inc. (Class A),USD,Financials,,BRK-A,true,745000,0.010
+BRK.B,NYSE,Berkshire Hathaway Inc. (Class B),USD,Financials,,BRK-B,true,497,0.010
+JPM,NYSE,JPMorgan Chase & Co.,USD,Financials,,,true,310,0.014
+V,NYSE,Visa Inc.,USD,Financials,,,true,340,0.012
+MA,NYSE,Mastercard Inc.,USD,Financials,,,true,560,0.012
+UNH,NYSE,UnitedHealth Group Inc.,USD,Health Care,,,true,330,0.022
+LLY,NYSE,Eli Lilly and Company,USD,Health Care,,,true,1000,0.020
+JNJ,NYSE,Johnson & Johnson,USD,Health Care,,,true,200,0.009
+XOM,NYSE,Exxon Mobil Corporation,USD,Energy,,,true,115,0.013
+WMT,NASDAQ,Walmart Inc.,USD,Consumer Staples,,,true,105,0.011
+COST,NASDAQ,Costco Wholesale Corporation,USD,Consumer Staples,,,true,920,0.012
+ORCL,NYSE,Oracle Corporation,USD,Information Technology,,,true,220,0.028
+NFLX,NASDAQ,Netflix Inc.,USD,Communication Services,,,true,110,0.022
+AMD,NASDAQ,Advanced Micro Devices Inc.,USD,Information Technology,,,true,220,0.032
+KO,NYSE,The Coca-Cola Company,USD,Consumer Staples,,,true,70,0.009
+PEP,NASDAQ,PepsiCo Inc.,USD,Consumer Staples,,,true,150,0.010
+PG,NYSE,Procter & Gamble Co.,USD,Consumer Staples,,,true,150,0.009
+HD,NYSE,The Home Depot Inc.,USD,Consumer Discretionary,,,true,380,0.013
+LOW,NYSE,Lowe's Companies Inc.,USD,Consumer Discretionary,,,true,240,0.014
+MCD,NYSE,McDonald's Corporation,USD,Consumer Discretionary,,,true,300,0.010
+SBUX,NASDAQ,Starbucks Corporation,USD,Consumer Discretionary,,,true,85,0.018
+NKE,NYSE,Nike Inc.,USD,Consumer Discretionary,,,true,65,0.020
+DIS,NYSE,The Walt Disney Company,USD,Communication Services,,,true,115,0.015
+CMCSA,NASDAQ,Comcast Corporation,USD,Communication Services,,,true,28,0.015
+TMUS,NASDAQ,T-Mobile US Inc.,USD,Communication Services,,,true,210,0.013
+VZ,NYSE,Verizon Communications Inc.,USD,Communication Services,,,true,40,0.010
+T,NYSE,AT&T Inc.,USD,Communication Services,,,true,26,0.011
+CSCO,NASDAQ,Cisco Systems Inc.,USD,Information Technology,,,true,75,0.013
+INTC,NASDAQ,Intel Corporation,USD,Information Technology,,,true,38,0.030
+QCOM,NASDAQ,Qualcomm Inc.,USD,Information Technology,,,true,170,0.020
+TXN,NASDAQ,Texas Instruments Inc.,USD,Information Technology,,,true,180,0.017
+IBM,NYSE,International Business Machines Corp.,USD,Information Technology,,,true,300,0.015
+ADBE,NASDAQ,Adobe Inc.,USD,Information Technology,,,true,340,0.020
+CRM,NYSE,Salesforce Inc.,USD,Information Technology,,,true,240,0.020
+NOW,NYSE,ServiceNow Inc.,USD,Information Technology,,,true,170,0.022
+INTU,NASDAQ,Intuit Inc.,USD,Information Technology,,,true,650,0.018
+ACN,NYSE,Accenture plc,USD,Information Technology,,,true,250,0.016
+AMAT,NASDAQ,Applied Materials Inc.,USD,Information Technology,,,true,230,0.026
+LRCX,NASDAQ,Lam Research Corporation,USD,Information Technology,,,true,150,0.028
+KLAC,NASDAQ,KLA Corporation,USD,Information Technology,,,true,1100,0.024
+MU,NASDAQ,Micron Technology Inc.,USD,Information Technology,,,true,240,0.032
+ADI,NASDAQ,Analog Devices Inc.,USD,Information Technology,,,true,240,0.018
+MRVL,NASDAQ,Marvell Technology Inc.,USD,Information Technology,,,true,90,0.032
+ON,NASDAQ,ON Semiconductor Corp.,USD,Information Technology,,,true,50,0.028
+NXPI,NASDAQ,NXP Semiconductors N.V.,USD,Information Technology,,,true,210,0.022
+MCHP,NASDAQ,Microchip Technology Inc.,USD,Information Technology,,,true,60,0.026
+ARM,NASDAQ,Arm Holdings plc,USD,Information Technology,,,true,140,0.035
+ASML,NASDAQ,ASML Holding N.V.,USD,Information Technology,,,true,1000,0.022
+TSM,NYSE,Taiwan Semiconductor Manufacturing Co.,USD,Information Technology,,,true,290,0.022
+SMCI,NASDAQ,Super Micro Computer Inc.,USD,Information Technology,,,true,40,0.045
+DELL,NYSE,Dell Technologies Inc.,USD,Information Technology,,,true,130,0.026
+HPQ,NYSE,HP Inc.,USD,Information Technology,,,true,26,0.018
+HPE,NYSE,Hewlett Packard Enterprise Co.,USD,Information Technology,,,true,22,0.022
+ANET,NYSE,Arista Networks Inc.,USD,Information Technology,,,true,130,0.028
+PANW,NASDAQ,Palo Alto Networks Inc.,USD,Information Technology,,,true,190,0.020
+CRWD,NASDAQ,CrowdStrike Holdings Inc.,USD,Information Technology,,,true,500,0.026
+FTNT,NASDAQ,Fortinet Inc.,USD,Information Technology,,,true,85,0.022
+ZS,NASDAQ,Zscaler Inc.,USD,Information Technology,,,true,260,0.026
+NET,NYSE,Cloudflare Inc.,USD,Information Technology,,,true,200,0.032
+OKTA,NASDAQ,Okta Inc.,USD,Information Technology,,,true,85,0.024
+SNPS,NASDAQ,Synopsys Inc.,USD,Information Technology,,,true,450,0.020
+CDNS,NASDAQ,Cadence Design Systems Inc.,USD,Information Technology,,,true,320,0.020
+PLTR,NASDAQ,Palantir Technologies Inc.,USD,Information Technology,,,true,180,0.040
+SNOW,NYSE,Snowflake Inc.,USD,Information Technology,,,true,230,0.030
+DDOG,NASDAQ,Datadog Inc.,USD,Information Technology,,,true,150,0.030
+MDB,NASDAQ,MongoDB Inc.,USD,Information Technology,,,true,350,0.032
+TEAM,NASDAQ,Atlassian Corporation,USD,Information Technology,,,true,160,0.028
+WDAY,NASDAQ,Workday Inc.,USD,Information Technology,,,true,230,0.020
+HUBS,NYSE,HubSpot Inc.,USD,Information Technology,,,true,400,0.026
+SHOP,NASDAQ,Shopify Inc.,USD,Information Technology,,,true,160,0.032
+TWLO,NYSE,Twilio Inc.,USD,Information Technology,,,true,120,0.028
+DOCU,NASDAQ,DocuSign Inc.,USD,Information Technology,,,true,70,0.026
+ZM,NASDAQ,Zoom Communications Inc.,USD,Information Technology,,,true,85,0.020
+PATH,NYSE,UiPath Inc.,USD,Information Technology,,,true,15,0.032
+AI,NYSE,C3.ai Inc.,USD,Information Technology,,,true,18,0.040
+U,NYSE,Unity Software Inc.,USD,Information Technology,,,true,40,0.040
+APP,NASDAQ,AppLovin Corporation,USD,Information Technology,,,true,600,0.042
+CRWV,NASDAQ,CoreWeave Inc.,USD,Information Technology,,,true,100,0.050
+NBIS,NASDAQ,Nebius Group N.V.,USD,Information Technology,,,true,100,0.050
+ALAB,NASDAQ,Astera Labs Inc.,USD,Information Technology,,,true,150,0.045
+IONQ,NYSE,IonQ Inc.,USD,Information Technology,,,true,50,0.055
+RGTI,NASDAQ,Rigetti Computing Inc.,USD,Information Technology,,,true,30,0.065
+QBTS,NYSE,D-Wave Quantum Inc.,USD,Information Technology,,,true,25,0.065
+SOUN,NASDAQ,SoundHound AI Inc.,USD,Information Technology,,,true,13,0.055
+FIG,NYSE,Figma Inc.,USD,Information Technology,,,true,40,0.040
+UBER,NYSE,Uber Technologies Inc.,USD,Industrials,,,true,90,0.022
+LYFT,NASDAQ,Lyft Inc.,USD,Industrials,,,true,20,0.032
+ABNB,NASDAQ,Airbnb Inc.,USD,Consumer Discretionary,,,true,125,0.022
+DASH,NASDAQ,DoorDash Inc.,USD,Consumer Discretionary,,,true,230,0.026
+BKNG,NASDAQ,Booking Holdings Inc.,USD,Consumer Discretionary,,,true,5200,0.016
+EXPE,NASDAQ,Expedia Group Inc.,USD,Consumer Discretionary,,,true,260,0.024
+SPOT,NYSE,Spotify Technology S.A.,USD,Communication Services,,,true,650,0.026
+RDDT,NYSE,Reddit Inc.,USD,Communication Services,,,true,220,0.045
+PINS,NYSE,Pinterest Inc.,USD,Communication Services,,,true,30,0.026
+SNAP,NYSE,Snap Inc.,USD,Communication Services,,,true,8,0.035
+ROKU,NASDAQ,Roku Inc.,USD,Communication Services,,,true,100,0.032
+TTD,NASDAQ,The Trade Desk Inc.,USD,Communication Services,,,true,45,0.035
+EA,NASDAQ,Electronic Arts Inc.,USD,Communication Services,,,true,200,0.010
+TTWO,NASDAQ,Take-Two Interactive Software Inc.,USD,Communication Services,,,true,250,0.018
+RBLX,NYSE,Roblox Corporation,USD,Communication Services,,,true,110,0.032
+WBD,NASDAQ,Warner Bros. Discovery Inc.,USD,Communication Services,,,true,22,0.028
+LYV,NYSE,Live Nation Entertainment Inc.,USD,Communication Services,,,true,140,0.018
+MTCH,NASDAQ,Match Group Inc.,USD,Communication Services,,,true,33,0.022
+NYT,NYSE,The New York Times Company,USD,Communication Services,,,true,65,0.015
+SIRI,NASDAQ,Sirius XM Holdings Inc.,USD,Communication Services,,,true,22,0.022
+DUOL,NASDAQ,Duolingo Inc.,USD,Consumer Discretionary,,,true,200,0.038
+EBAY,NASDAQ,eBay Inc.,USD,Consumer Discretionary,,,true,85,0.018
+ETSY,NYSE,Etsy Inc.,USD,Consumer Discretionary,,,true,60,0.030
+W,NYSE,Wayfair Inc.,USD,Consumer Discretionary,,,true,90,0.040
+CHWY,NYSE,Chewy Inc.,USD,Consumer Discretionary,,,true,35,0.030
+CVNA,NYSE,Carvana Co.,USD,Consumer Discretionary,,,true,350,0.042
+GME,NYSE,GameStop Corp.,USD,Consumer Discretionary,,,true,23,0.040
+AMC,NYSE,AMC Entertainment Holdings Inc.,USD,Communication Services,,,true,3,0.050
+TGT,NYSE,Target Corporation,USD,Consumer Staples,,,true,95,0.018
+LULU,NASDAQ,Lululemon Athletica Inc.,USD,Consumer Discretionary,,,true,180,0.026
+DECK,NYSE,Deckers Outdoor Corporation,USD,Consumer Discretionary,,,true,90,0.028
+CROX,NASDAQ,Crocs Inc.,USD,Consumer Discretionary,,,true,85,0.028
+ONON,NYSE,On Holding AG,USD,Consumer Discretionary,,,true,45,0.030
+BIRK,NYSE,Birkenstock Holding plc,USD,Consumer Discretionary,,,true,45,0.025
+ELF,NYSE,e.l.f. Beauty Inc.,USD,Consumer Staples,,,true,80,0.040
+EL,NYSE,The Estee Lauder Companies Inc.,USD,Consumer Staples,,,true,90,0.026
+CMG,NYSE,Chipotle Mexican Grill Inc.,USD,Consumer Discretionary,,,true,35,0.022
+CAVA,NYSE,CAVA Group Inc.,USD,Consumer Discretionary,,,true,60,0.038
+SHAK,NYSE,Shake Shack Inc.,USD,Consumer Discretionary,,,true,90,0.030
+WING,NASDAQ,Wingstop Inc.,USD,Consumer Discretionary,,,true,250,0.030
+BROS,NYSE,Dutch Bros Inc.,USD,Consumer Discretionary,,,true,60,0.035
+YUM,NYSE,Yum! Brands Inc.,USD,Consumer Discretionary,,,true,140,0.012
+DPZ,NASDAQ,Domino's Pizza Inc.,USD,Consumer Discretionary,,,true,420,0.016
+MAR,NASDAQ,Marriott International Inc.,USD,Consumer Discretionary,,,true,280,0.016
+HLT,NYSE,Hilton Worldwide Holdings Inc.,USD,Consumer Discretionary,,,true,270,0.015
+RCL,NYSE,Royal Caribbean Cruises Ltd.,USD,Consumer Discretionary,,,true,280,0.026
+CCL,NYSE,Carnival Corporation,USD,Consumer Discretionary,,,true,28,0.030
+DAL,NYSE,Delta Air Lines Inc.,USD,Industrials,,,true,60,0.024
+UAL,NASDAQ,United Airlines Holdings Inc.,USD,Industrials,,,true,100,0.030
+AAL,NASDAQ,American Airlines Group Inc.,USD,Industrials,,,true,13,0.032
+LUV,NYSE,Southwest Airlines Co.,USD,Industrials,,,true,33,0.022
+DKNG,NASDAQ,DraftKings Inc.,USD,Consumer Discretionary,,,true,32,0.032
+MGM,NYSE,MGM Resorts International,USD,Consumer Discretionary,,,true,33,0.024
+LVS,NYSE,Las Vegas Sands Corp.,USD,Consumer Discretionary,,,true,65,0.022
+WYNN,NASDAQ,Wynn Resorts Ltd.,USD,Consumer Discretionary,,,true,120,0.026
+PTON,NASDAQ,Peloton Interactive Inc.,USD,Consumer Discretionary,,,true,7,0.045
+BYND,NASDAQ,Beyond Meat Inc.,USD,Consumer Staples,,,true,2,0.070
+MO,NYSE,Altria Group Inc.,USD,Consumer Staples,,,true,58,0.011
+PM,NYSE,Philip Morris International Inc.,USD,Consumer Staples,,,true,160,0.014
+KHC,NASDAQ,The Kraft Heinz Company,USD,Consumer Staples,,,true,25,0.013
+MDLZ,NASDAQ,Mondelez International Inc.,USD,Consumer Staples,,,true,58,0.012
+GIS,NYSE,General Mills Inc.,USD,Consumer Staples,,,true,48,0.012
+CL,NYSE,Colgate-Palmolive Company,USD,Consumer Staples,,,true,80,0.010
+KMB,NASDAQ,Kimberly-Clark Corporation,USD,Consumer Staples,,,true,105,0.011
+CELH,NASDAQ,Celsius Holdings Inc.,USD,Consumer Staples,,,true,45,0.045
+MNST,NASDAQ,Monster Beverage Corporation,USD,Consumer Staples,,,true,70,0.015
+HSY,NYSE,The Hershey Company,USD,Consumer Staples,,,true,180,0.013
+F,NYSE,Ford Motor Company,USD,Consumer Discretionary,,,true,13,0.020
+GM,NYSE,General Motors Company,USD,Consumer Discretionary,,,true,75,0.020
+RIVN,NASDAQ,Rivian Automotive Inc.,USD,Consumer Discretionary,,,true,15,0.040
+LCID,NASDAQ,Lucid Group Inc.,USD,Consumer Discretionary,,,true,15,0.045
+NIO,NYSE,NIO Inc.,USD,Consumer Discretionary,,,true,6,0.045
+XPEV,NYSE,XPeng Inc.,USD,Consumer Discretionary,,,true,20,0.045
+LI,NASDAQ,Li Auto Inc.,USD,Consumer Discretionary,,,true,20,0.035
+TM,NYSE,Toyota Motor Corporation,USD,Consumer Discretionary,,,true,200,0.012
+RACE,NYSE,Ferrari N.V.,USD,Consumer Discretionary,,,true,400,0.016
+BAC,NYSE,Bank of America Corporation,USD,Financials,,,true,52,0.016
+WFC,NYSE,Wells Fargo & Company,USD,Financials,,,true,85,0.017
+C,NYSE,Citigroup Inc.,USD,Financials,,,true,100,0.018
+GS,NYSE,The Goldman Sachs Group Inc.,USD,Financials,,,true,800,0.018
+MS,NYSE,Morgan Stanley,USD,Financials,,,true,160,0.018
+SCHW,NYSE,The Charles Schwab Corporation,USD,Financials,,,true,95,0.018
+BLK,NYSE,BlackRock Inc.,USD,Financials,,,true,1100,0.015
+AXP,NYSE,American Express Company,USD,Financials,,,true,360,0.016
+COF,NYSE,Capital One Financial Corp.,USD,Financials,,,true,220,0.020
+PYPL,NASDAQ,PayPal Holdings Inc.,USD,Financials,,,true,65,0.024
+XYZ,NYSE,Block Inc.,USD,Financials,,,true,70,0.032
+COIN,NASDAQ,Coinbase Global Inc.,USD,Financials,,,true,300,0.045
+HOOD,NASDAQ,Robinhood Markets Inc.,USD,Financials,,,true,120,0.045
+SOFI,NASDAQ,SoFi Technologies Inc.,USD,Financials,,,true,28,0.040
+AFRM,NASDAQ,Affirm Holdings Inc.,USD,Financials,,,true,70,0.042
+UPST,NASDAQ,Upstart Holdings Inc.,USD,Financials,,,true,50,0.050
+NU,NYSE,Nu Holdings Ltd.,USD,Financials,,,true,16,0.030
+MSTR,NASDAQ,Strategy Inc. (MicroStrategy),USD,Information Technology,,,true,250,0.050
+CRCL,NYSE,Circle Internet Group Inc.,USD,Financials,,,true,80,0.055
+KLAR,NYSE,Klarna Group plc,USD,Financials,,,true,35,0.040
+CHYM,NASDAQ,Chime Financial Inc.,USD,Financials,,,true,25,0.040
+PGR,NYSE,The Progressive Corporation,USD,Financials,,,true,250,0.015
+CB,NYSE,Chubb Limited,USD,Financials,,,true,290,0.012
+AIG,NYSE,American International Group Inc.,USD,Financials,,,true,80,0.015
+MET,NYSE,MetLife Inc.,USD,Financials,,,true,80,0.016
+ICE,NYSE,Intercontinental Exchange Inc.,USD,Financials,,,true,160,0.012
+CME,NASDAQ,CME Group Inc.,USD,Financials,,,true,270,0.012
+SPGI,NYSE,S&P Global Inc.,USD,Financials,,,true,500,0.013
+MCO,NYSE,Moody's Corporation,USD,Financials,,,true,480,0.014
+KKR,NYSE,KKR & Co. Inc.,USD,Financials,,,true,130,0.026
+BX,NYSE,Blackstone Inc.,USD,Financials,,,true,150,0.024
+APO,NYSE,Apollo Global Management Inc.,USD,Financials,,,true,130,0.026
+USB,NYSE,U.S. Bancorp,USD,Financials,,,true,48,0.017
+PNC,NYSE,The PNC Financial Services Group Inc.,USD,Financials,,,true,190,0.016
+ABBV,NYSE,AbbVie Inc.,USD,Health Care,,,true,220,0.014
+MRK,NYSE,Merck & Co. Inc.,USD,Health Care,,,true,95,0.014
+PFE,NYSE,Pfizer Inc.,USD,Health Care,,,true,25,0.014
+TMO,NYSE,Thermo Fisher Scientific Inc.,USD,Health Care,,,true,560,0.015
+ABT,NYSE,Abbott Laboratories,USD,Health Care,,,true,130,0.012
+DHR,NYSE,Danaher Corporation,USD,Health Care,,,true,220,0.016
+BMY,NYSE,Bristol-Myers Squibb Company,USD,Health Care,,,true,48,0.015
+AMGN,NASDAQ,Amgen Inc.,USD,Health Care,,,true,330,0.014
+GILD,NASDAQ,Gilead Sciences Inc.,USD,Health Care,,,true,120,0.014
+CVS,NYSE,CVS Health Corporation,USD,Health Care,,,true,78,0.020
+CI,NYSE,The Cigna Group,USD,Health Care,,,true,270,0.017
+ELV,NYSE,Elevance Health Inc.,USD,Health Care,,,true,330,0.020
+HUM,NYSE,Humana Inc.,USD,Health Care,,,true,250,0.024
+ISRG,NASDAQ,Intuitive Surgical Inc.,USD,Health Care,,,true,550,0.018
+VRTX,NASDAQ,Vertex Pharmaceuticals Inc.,USD,Health Care,,,true,450,0.016
+REGN,NASDAQ,Regeneron Pharmaceuticals Inc.,USD,Health Care,,,true,700,0.020
+MRNA,NASDAQ,Moderna Inc.,USD,Health Care,,,true,28,0.040
+BIIB,NASDAQ,Biogen Inc.,USD,Health Care,,,true,160,0.020
+ZTS,NYSE,Zoetis Inc.,USD,Health Care,,,true,125,0.014
+SYK,NYSE,Stryker Corporation,USD,Health Care,,,true,370,0.013
+BSX,NYSE,Boston Scientific Corporation,USD,Health Care,,,true,100,0.015
+MDT,NYSE,Medtronic plc,USD,Health Care,,,true,100,0.012
+NVO,NYSE,Novo Nordisk A/S,USD,Health Care,,,true,50,0.026
+AZN,NASDAQ,AstraZeneca plc,USD,Health Care,,,true,85,0.013
+HIMS,NYSE,Hims & Hers Health Inc.,USD,Health Care,,,true,45,0.055
+TDOC,NYSE,Teladoc Health Inc.,USD,Health Care,,,true,8,0.040
+BA,NYSE,The Boeing Company,USD,Industrials,,,true,210,0.022
+LMT,NYSE,Lockheed Martin Corporation,USD,Industrials,,,true,470,0.013
+RTX,NYSE,RTX Corporation,USD,Industrials,,,true,170,0.013
+NOC,NYSE,Northrop Grumman Corporation,USD,Industrials,,,true,560,0.013
+GD,NYSE,General Dynamics Corporation,USD,Industrials,,,true,330,0.012
+GE,NYSE,GE Aerospace,USD,Industrials,,,true,300,0.018
+HON,NASDAQ,Honeywell International Inc.,USD,Industrials,,,true,200,0.013
+CAT,NYSE,Caterpillar Inc.,USD,Industrials,,,true,550,0.018
+DE,NYSE,Deere & Company,USD,Industrials,,,true,470,0.016
+MMM,NYSE,3M Company,USD,Industrials,,,true,160,0.015
+UPS,NYSE,United Parcel Service Inc.,USD,Industrials,,,true,95,0.018
+FDX,NYSE,FedEx Corporation,USD,Industrials,,,true,270,0.020
+UNP,NYSE,Union Pacific Corporation,USD,Industrials,,,true,230,0.013
+WM,NYSE,Waste Management Inc.,USD,Industrials,,,true,210,0.010
+ETN,NYSE,Eaton Corporation plc,USD,Industrials,,,true,360,0.020
+RKLB,NASDAQ,Rocket Lab Corp.,USD,Industrials,,,true,50,0.055
+ASTS,NASDAQ,AST SpaceMobile Inc.,USD,Communication Services,,,true,60,0.060
+LUNR,NASDAQ,Intuitive Machines Inc.,USD,Industrials,,,true,10,0.060
+JOBY,NYSE,Joby Aviation Inc.,USD,Industrials,,,true,14,0.050
+ACHR,NYSE,Archer Aviation Inc.,USD,Industrials,,,true,10,0.055
+SPCE,NYSE,Virgin Galactic Holdings Inc.,USD,Industrials,,,true,4,0.060
+LIN,NASDAQ,Linde plc,USD,Materials,,,true,450,0.011
+SHW,NYSE,The Sherwin-Williams Company,USD,Materials,,,true,340,0.014
+NEM,NYSE,Newmont Corporation,USD,Materials,,,true,90,0.025
+FCX,NYSE,Freeport-McMoRan Inc.,USD,Materials,,,true,45,0.026
+NUE,NYSE,Nucor Corporation,USD,Materials,,,true,160,0.020
+AA,NYSE,Alcoa Corporation,USD,Materials,,,true,40,0.030
+CVX,NYSE,Chevron Corporation,USD,Energy,,,true,155,0.013
+COP,NYSE,ConocoPhillips,USD,Energy,,,true,90,0.018
+SLB,NYSE,SLB (Schlumberger),USD,Energy,,,true,37,0.020
+OXY,NYSE,Occidental Petroleum Corporation,USD,Energy,,,true,42,0.020
+MPC,NYSE,Marathon Petroleum Corporation,USD,Energy,,,true,190,0.020
+KMI,NYSE,Kinder Morgan Inc.,USD,Energy,,,true,27,0.013
+FSLR,NASDAQ,First Solar Inc.,USD,Energy,,,true,250,0.032
+ENPH,NASDAQ,Enphase Energy Inc.,USD,Energy,,,true,30,0.040
+NEE,NYSE,NextEra Energy Inc.,USD,Utilities,,,true,80,0.014
+DUK,NYSE,Duke Energy Corporation,USD,Utilities,,,true,120,0.010
+SO,NYSE,The Southern Company,USD,Utilities,,,true,90,0.010
+CEG,NASDAQ,Constellation Energy Corporation,USD,Utilities,,,true,350,0.030
+VST,NYSE,Vistra Corp.,USD,Utilities,,,true,180,0.032
+OKLO,NYSE,Oklo Inc.,USD,Utilities,,,true,100,0.060
+SMR,NYSE,NuScale Power Corporation,USD,Industrials,,,true,30,0.060
+PLUG,NASDAQ,Plug Power Inc.,USD,Industrials,,,true,2,0.060
+AMT,NYSE,American Tower Corporation,USD,Real Estate,,,true,180,0.014
+PLD,NYSE,Prologis Inc.,USD,Real Estate,,,true,125,0.015
+EQIX,NASDAQ,Equinix Inc.,USD,Real Estate,,,true,800,0.015
+O,NYSE,Realty Income Corporation,USD,Real Estate,,,true,57,0.011
+SPG,NYSE,Simon Property Group Inc.,USD,Real Estate,,,true,180,0.015
+MELI,NASDAQ,MercadoLibre Inc.,USD,Consumer Discretionary,,,true,2000,0.025
+SE,NYSE,Sea Limited,USD,Consumer Discretionary,,,true,140,0.032
+BABA,NYSE,Alibaba Group Holding Ltd.,USD,Consumer Discretionary,,,true,160,0.030
+PDD,NASDAQ,PDD Holdings Inc.,USD,Consumer Discretionary,,,true,120,0.032
+JD,NASDAQ,JD.com Inc.,USD,Consumer Discretionary,,,true,30,0.028
+BIDU,NASDAQ,Baidu Inc.,USD,Communication Services,,,true,120,0.028
+CPNG,NYSE,Coupang Inc.,USD,Consumer Discretionary,,,true,28,0.026
+GRAB,NASDAQ,Grab Holdings Ltd.,USD,Industrials,,,true,5,0.030
+SONY,NYSE,Sony Group Corporation,USD,Consumer Discretionary,,,true,28,0.016
+INFY,NYSE,Infosys Ltd. (ADR),USD,Information Technology,,,true,17,0.015
+HDB,NYSE,HDFC Bank Ltd. (ADR),USD,Financials,,,true,37,0.013
+IBN,NYSE,ICICI Bank Ltd. (ADR),USD,Financials,,,true,31,0.013
+WIT,NYSE,Wipro Ltd. (ADR),USD,Information Technology,,,true,3,0.018
+MMYT,NASDAQ,MakeMyTrip Ltd.,USD,Consumer Discretionary,,,true,80,0.030
+ANTHROPIC,PRIVATE,Anthropic PBC,USD,Artificial Intelligence,,,true,220,0.030
+OPENAI,PRIVATE,OpenAI,USD,Artificial Intelligence,,,true,300,0.030
+SPACEX,PRIVATE,SpaceX (Space Exploration Technologies),USD,Aerospace,,,true,420,0.025
+STRIPE,PRIVATE,Stripe Inc.,USD,Financials,,,true,40,0.020
+DATABRICKS,PRIVATE,Databricks Inc.,USD,Information Technology,,,true,130,0.028
+BYTEDANCE,PRIVATE,ByteDance Ltd.,USD,Communication Services,,,true,200,0.025
+SHEIN,PRIVATE,Shein Group Ltd.,USD,Consumer Discretionary,,,true,70,0.028
+REVOLUT,PRIVATE,Revolut Ltd.,USD,Financials,,,true,80,0.030
+CANVA,PRIVATE,Canva Pty Ltd.,USD,Information Technology,,,true,100,0.025
+EPICGAMES,PRIVATE,Epic Games Inc.,USD,Communication Services,,,true,120,0.026
+ANDURIL,PRIVATE,Anduril Industries Inc.,USD,Aerospace,,,true,90,0.030
+SCALEAI,PRIVATE,Scale AI Inc.,USD,Artificial Intelligence,,,true,60,0.032
+PERPLEXITY,PRIVATE,Perplexity AI Inc.,USD,Artificial Intelligence,,,true,50,0.040
+MISTRAL,PRIVATE,Mistral AI,USD,Artificial Intelligence,,,true,60,0.035
+SSI,PRIVATE,Safe Superintelligence Inc.,USD,Artificial Intelligence,,,true,50,0.040
+CEREBRAS,PRIVATE,Cerebras Systems Inc.,USD,Information Technology,,,true,45,0.040
+WAYMO,PRIVATE,Waymo LLC,USD,Consumer Discretionary,,,true,110,0.028
+RIPPLE,PRIVATE,Ripple Labs Inc.,USD,Financials,,,true,15,0.040
+FANATICS,PRIVATE,Fanatics Inc.,USD,Consumer Discretionary,,,true,40,0.024
+PLAID,PRIVATE,Plaid Inc.,USD,Financials,,,true,30,0.028
+RIPPLING,PRIVATE,Rippling,USD,Information Technology,,,true,25,0.030
+NOTION,PRIVATE,Notion Labs Inc.,USD,Information Technology,,,true,35,0.028
+DISCORD,PRIVATE,Discord Inc.,USD,Communication Services,,,true,30,0.030
+ZEPTO,PRIVATE,Zepto (KiranaKart Technologies),USD,Consumer Discretionary,,,true,20,0.035

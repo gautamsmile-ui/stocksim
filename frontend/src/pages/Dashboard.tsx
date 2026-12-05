@@ -56,7 +56,7 @@ export default function Dashboard() {
       {data.market_status.data_mode === "demo" && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
           {data.market_status.markets.some((m) => m.demo_stocks !== undefined)
-            ? `${data.market_status.markets.filter((m) => m.demo_stocks).map((m) => `${m.market === "IN" ? "Indian" : "U.S."} stocks`).join(" and ")} currently show demo prices because real end-of-day data isn't available for them yet. Stocks marked "Demo" are synthetic, not real market data.`
+            ? `${data.market_status.markets.filter((m) => m.demo_stocks).map((m) => (m.market === "IN" ? "Some Indian stock" : "U.S. and private-company")).join(" and ")} prices are simulated, not real market data.${data.market_status.markets.find((m) => m.market === "IN" && !m.demo_stocks && m.stocks_with_data) ? " Indian prices are real NSE end-of-day closes." : ""}`
             : "Development mode: prices are synthetic demo data, not real market data."}
         </div>
       )}

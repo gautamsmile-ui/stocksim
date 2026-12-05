@@ -1,0 +1,86 @@
+"""NSE auto-discovery, private companies and the simulated-price generator."""
+from datetime import date
+from decimal import Decimal
+
+import httpx
+
+from app.ingestion.demo import REFERENCE_DATE, DemoProvider
+from app.ingestion.http import CachedHttpClient
+from app.ingestion.nse import NSEBhavcopyProvider
+from app.ingestion.nse_discovery import discover_nse_stocks, pretty_name
+from app.ingestion.service import Providers, run_ingestion
+from app.models import DailyMarketSnapshot, Exchange, Stock, StockPrice
+from tests.conftest import make_stock
+from tests.test_ingestion import UDIFF_HEADER, StaticProvider, udiff_row, zipped
+
+
+def bhav_provider(tmp_path, rows_by_date):
+    def handler(req):
+        for d, rows in rows_by_date.items():
+            if f"{d:%Y%m%d}" in req.url.path:
+                return httpx.Response(200, content=zipped("\n".join([UDIFF_HEADER, *rows])))
+        return httpx.Response(404)
+
+    client = CachedHttpClient(tmp_path, transport=httpx.MockTransport(handler), max_retries=1)
+    return NSEBhavcopyProvider(client, "https://nse.test", today=date(2026, 12, 10))
+
+
+def test_discovery_adds_eq_stocks_above_threshold(db, tmp_path):
+    make_stock(db, "RELIANCE")  # already present -> not duplicated
+    d = date(2026, 12, 4)
+    rows = [
+        udiff_row("2026-12-04", "RELIANCE", "INE002A01018", "1", "1", "1", "1340", "100"),
+        udiff_row("2026-12-04", "BIGCO", "INE111A01011", "1", "1", "1", "250.5", "1000").replace("BIGCO LTD", "BIG COMPANY OF INDIA LTD"),
+        udiff_row("2026-12-04", "PENNY", "INE222A01011", "1", "1", "1", "99.95", "1000"),
+        udiff_row("2026-12-04", "NOTRADE", "INE333A01011", "1", "1", "1", "500", "0"),
+        udiff_row("2026-12-04", "TRADEONLY", "INE444A01011", "1", "1", "1", "500", "10", series="BE"),
+        udiff_row("2026-12-04", "NIFTYBEES", "INE555A01011", "1", "1", "1", "280", "10").replace("NIFTYBEES LTD", "NIPPON INDIA ETF NIFTY BEES"),
+    ]
+    # Run on a Sunday: discovery walks back to Friday's file.
+    res = discover_nse_stocks(db, bhav_provider(tmp_path, {d: rows}), Decimal("100"), as_of=date(2026, 12, 6))
+    assert res.file_date == d
+    assert res.added == ["BIGCO"]
+    s = db.query(Stock).filter_by(symbol="BIGCO").one()
+    assert s.company_name == "Big Company of India Ltd" and s.isin == "INE111A01011" and s.currency == "INR"
+    assert db.query(Stock).filter_by(symbol="RELIANCE").count() == 1
+    assert res.skipped_funds == 1
+    # Running again adds nothing.
+    assert discover_nse_stocks(db, bhav_provider(tmp_path, {d: rows}), Decimal("100"), as_of=d).added == []
+
+
+def test_discovery_with_unreachable_source_adds_nothing(db, tmp_path):
+    client = CachedHttpClient(tmp_path, transport=httpx.MockTransport(lambda r: httpx.Response(503)), max_retries=1, backoff_base=0)
+    res = discover_nse_stocks(db, NSEBhavcopyProvider(client, "https://nse.test"), Decimal("100"), as_of=date(2026, 12, 4))
+    assert res.file_date is None and res.added == []
+
+
+def test_pretty_name():
+    assert pretty_name("HDFC BANK LIMITED", "X") == "HDFC Bank Limited"
+    assert pretty_name("TATA STEEL LTD.", "X") == "Tata Steel Ltd"
+    assert pretty_name(None, "SYM") == "SYM"
+
+
+def test_private_companies_are_always_simulated(db):
+    p = make_stock(db, "ANTHROPIC", exchange=Exchange.PRIVATE, reference_price=Decimal("220"), sim_volatility=Decimal("0.03"))
+    listed = make_stock(db, "AAPL", exchange=Exchange.NASDAQ)
+    us = StaticProvider({"AAPL": []})
+    run = run_ingestion(db, market="US", providers=Providers(StaticProvider({}), us), start=date(2026, 11, 30), end=REFERENCE_DATE)
+    assert run.status == "success"
+    assert {s for (s,) in db.query(StockPrice.source).filter_by(stock_id=p.id).distinct()} == {"demo"}
+    snap = db.query(DailyMarketSnapshot).filter_by(stock_id=p.id).one()
+    assert snap.latest_close == Decimal("220.00")  # anchored to the reference price
+    assert db.query(StockPrice).filter_by(stock_id=listed.id).count() == 0  # listed stocks are not simulated here
+    assert p.market == "US"
+
+
+def test_simulated_prices_are_deterministic_and_reasonable():
+    s = Stock(symbol="KO", exchange=Exchange.NYSE, reference_price=Decimal("70"), sim_volatility=Decimal("0.01"))
+    a = DemoProvider().series(s, date(2026, 12, 31))
+    b = DemoProvider().series(s, date(2027, 1, 15))
+    assert a == b[: len(a)]  # extending the range never rewrites history
+    ref = next(x for x in a if x.trade_date == REFERENCE_DATE)
+    assert ref.close == Decimal("70.00")
+    closes = [float(x.close) for x in a[-260:]]
+    assert 0.5 * 70 < min(closes) and max(closes) < 1.6 * 70
+    assert all(x.trade_date.weekday() < 5 for x in a)
+    assert all(x.low <= min(x.open, x.close) and x.high >= max(x.open, x.close) for x in a)

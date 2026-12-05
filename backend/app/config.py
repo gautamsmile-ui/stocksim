@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     http_max_retries: int = 3
     data_cache_dir: Path = Path("./data_cache")
     backfill_days: int = 365
+    # Automatically add every NSE equity (EQ series) trading at or above this price.
+    nse_auto_discover: bool = False
+    nse_auto_min_price: Decimal = Decimal("100")
 
     # --- scheduler (cron fields, evaluated in the given time zones) ---
     nse_ingest_cron: str = "30 19 * * mon-fri"  # 19:30 IST, after bhavcopy publication
