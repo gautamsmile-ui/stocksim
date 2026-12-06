@@ -29,6 +29,8 @@ class FetchResult:
     isin:      stock_id -> ISIN learned from the source (NSE only)
     notes:     informational messages (e.g. "2026-01-26: no bhavcopy (holiday)")
     market_days: day -> "ok" | "holiday" for every day the provider checked
+    actions:   stock_id -> [(ex_date, price ratio)] for splits the source reported
+               (its bars are already adjusted; the actions only rescale open positions)
     """
 
     bars: dict[int, list[DailyBar]] = field(default_factory=dict)
@@ -36,6 +38,7 @@ class FetchResult:
     isin: dict[int, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     market_days: dict[date, str] = field(default_factory=dict)
+    actions: dict[int, list[tuple[date, Decimal]]] = field(default_factory=dict)
 
     def add_bar(self, stock_id: int, bar: DailyBar) -> None:
         self.bars.setdefault(stock_id, []).append(bar)

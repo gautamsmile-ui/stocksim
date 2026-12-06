@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # "live" uses NSE bhavcopy + Alpha Vantage.  "demo" uses a deterministic
     # synthetic generator and is refused when APP_ENV=production.
     market_data_mode: str = "live"
+    # U.S. stocks and world indexes: "yahoo" (no key needed) or "alpha_vantage" (needs a key, 25 requests/day).
+    us_data_source: str = "yahoo"
+    yahoo_base_url: str = "https://query1.finance.yahoo.com/v8/finance/chart/"
+    yahoo_min_interval_seconds: float = 0.25
     alpha_vantage_api_key: str = ""
     alpha_vantage_base_url: str = "https://www.alphavantage.co/query"
     alpha_vantage_min_interval_seconds: float = 12.5  # free tier: 5 req/min

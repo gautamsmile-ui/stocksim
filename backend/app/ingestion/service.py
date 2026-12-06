@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.ingestion.base import DailyBar, FetchResult, PriceProvider
-from app.ingestion.corporate_actions import recompute_actions, record_market_days
+from app.ingestion.corporate_actions import recompute_actions, record_action, record_market_days
 from app.models import US_EXCHANGES, CorporateAction, DailyMarketSnapshot, Exchange, IngestionRun, Stock, StockPrice
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ class Providers:
     india: PriceProvider
     us: PriceProvider
     india_index: PriceProvider | None = None
+    world_index: PriceProvider | None = None  # non-INR indexes (KOSPI, S&P 500...); simulated if None
 
 
 def build_providers(settings: Settings | None = None) -> Providers:
@@ -57,18 +58,30 @@ def build_providers(settings: Settings | None = None) -> Providers:
     nse_client = CachedHttpClient(
         cache / "nse", settings.http_timeout_seconds, settings.http_max_retries, headers=BROWSER_HEADERS
     )
-    av_client = CachedHttpClient(cache, settings.http_timeout_seconds, settings.http_max_retries)
-    return Providers(
-        india=NSEBhavcopyProvider(nse_client, settings.nse_archive_base_url),
-        india_index=NSEIndexProvider(nse_client, settings.nse_archive_base_url),
-        us=AlphaVantageProvider(
+    from app.ingestion.yahoo import YahooChartProvider
+
+    web_client = CachedHttpClient(
+        cache, settings.http_timeout_seconds, settings.http_max_retries,
+        headers={"User-Agent": BROWSER_HEADERS["User-Agent"], "Accept": "application/json"},
+    )
+    yahoo = YahooChartProvider(web_client, settings.yahoo_base_url, settings.yahoo_min_interval_seconds)
+    if settings.us_data_source == "alpha_vantage":
+        av_client = CachedHttpClient(cache, settings.http_timeout_seconds, settings.http_max_retries)
+        us: PriceProvider = AlphaVantageProvider(
             av_client,
             settings.alpha_vantage_api_key,
             settings.alpha_vantage_base_url,
             settings.alpha_vantage_min_interval_seconds,
             settings.alpha_vantage_daily_limit,
             settings.alpha_vantage_full_history,
-        ),
+        )
+    else:
+        us = yahoo
+    return Providers(
+        india=NSEBhavcopyProvider(nse_client, settings.nse_archive_base_url),
+        india_index=NSEIndexProvider(nse_client, settings.nse_archive_base_url),
+        us=us,
+        world_index=yahoo,
     )
 
 
@@ -203,28 +216,30 @@ def run_ingestion(
     errors: dict[str, str] = {}
     notes: list[str] = []
     rows_written = ok = 0
-    groups: list[tuple[str, PriceProvider, tuple[Exchange, ...]]] = []
     from app.ingestion.demo import DemoProvider
+    from app.ingestion.yahoo import has_yahoo_ticker
 
     sim = DemoProvider()
-    index_provider = providers.india_index or sim
+    any_stock = lambda s: True  # noqa: E731
+    # (market, provider, exchanges, filter)
+    groups: list[tuple[str, PriceProvider, tuple[Exchange, ...], object]] = []
     if market in {"ALL", "IN"}:
-        groups.append(("IN", providers.india, (Exchange.NSE,)))
-        # NSE indexes (NIFTY 50, Bank, IT...) from NSE's daily index file; SENSEX is derived.
-        groups.append(("IN", index_provider, (Exchange.INDEX,), "INR"))
+        groups.append(("IN", providers.india, (Exchange.NSE,), any_stock))
+        # NSE indexes (NIFTY 50, Bank, IT...) from NSE's daily index file.
+        groups.append(("IN", providers.india_index or sim, (Exchange.INDEX,),
+                       lambda s: s.currency == "INR" and not has_yahoo_ticker(s)))
     if market in {"ALL", "US"}:
-        groups.append(("US", providers.us, US_EXCHANGES))
-        # International indexes have no free daily source: they are always simulated.
-        groups.append(("US", sim, (Exchange.INDEX,), "!INR"))
+        groups.append(("US", providers.us, US_EXCHANGES, any_stock))
+        # Indexes with a Yahoo ticker (S&P 500, KOSPI, SENSEX...); the rest are simulated.
+        groups.append(("US", providers.world_index or sim, (Exchange.INDEX,), has_yahoo_ticker))
+        groups.append(("US", sim, (Exchange.INDEX,), lambda s: s.currency != "INR" and not has_yahoo_ticker(s)))
 
     try:
-        for mkt, provider, exchanges, *cur in groups:
+        for mkt, provider, exchanges, keep in groups:
             q = select(Stock).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges)).order_by(Stock.symbol)
-            if cur:
-                q = q.where(Stock.currency != "INR") if cur[0] == "!INR" else q.where(Stock.currency == cur[0])
             if symbols:
                 q = q.where(Stock.symbol.in_([s.upper() for s in symbols]))
-            stocks = list(session.execute(q).scalars())
+            stocks = [s for s in session.execute(q).scalars() if keep(s)]
             if not stocks:
                 continue
             g_end = end or market_today(mkt, settings)
@@ -251,6 +266,8 @@ def run_ingestion(
                 try:
                     with session.begin_nested():
                         rows_written += upsert_prices(session, stock.id, bars, provider.name)
+                        for ex_date, ratio in result.actions.get(stock.id, []):
+                            record_action(session, stock.id, ex_date, ratio)
                         refresh_snapshot(session, stock.id)
                 except Exception as exc:
                     log.exception("storing prices failed for %s", stock.symbol)

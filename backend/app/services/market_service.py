@@ -22,7 +22,7 @@ from app.schemas import (
     StockWithQuote,
 )
 
-RANGES = {"1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, "ALL": None}
+RANGES = {"1D": 5, "1W": 7, "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, "ALL": None}
 SORTS = {"symbol", "name", "change_percent", "-change_percent", "price", "-price"}
 
 
@@ -118,8 +118,11 @@ def stock_history(db: Session, stock: Stock, range_: str = "1Y") -> StockHistory
     anchor = snap.snapshot_date if snap else date.today()
     since = anchor - timedelta(days=days) if days else None
     prices = repo.price_history(db, stock.id, since)
-    # Back-adjust for splits, bonuses and demergers so long ranges compare like with like.
-    bars = adjust_bars(prices, actions_for(db, stock.id))
+    if range_ == "1D":
+        prices = prices[-2:]  # this API has daily closes only: previous close -> latest close
+    # Back-adjust NSE prices for splits and bonuses so long ranges compare like with like.
+    # (Yahoo prices for U.S. stocks arrive already adjusted.)
+    bars = adjust_bars(prices, actions_for(db, stock.id) if stock.exchange == Exchange.NSE else [])
     return StockHistory(
         stock_id=stock.id,
         range=range_,

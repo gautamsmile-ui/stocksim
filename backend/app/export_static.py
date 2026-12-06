@@ -42,6 +42,8 @@ from app.ingestion.demo import DemoProvider
 from app.ingestion.nse_discovery import discover_nse_stocks
 from app.ingestion.nse_history import current_frontier, deep_backfill, thin_old_rows
 from app.ingestion.service import build_providers, refresh_snapshot, run_ingestion, upsert_prices
+from app.ingestion.yahoo import HISTORY_START as YAHOO_HISTORY_START
+from app.ingestion.yahoo import has_yahoo_ticker
 from app.models import US_EXCHANGES, DailyMarketSnapshot, Exchange, Stock, StockPrice
 from app.repositories.market import latest_snapshots
 
@@ -79,6 +81,22 @@ def demo_fill(db) -> list[str]:
         refresh_snapshot(db, s.id)
     db.commit()
     return [s.symbol for s in stocks]
+
+
+def purge_replaced_sources(db) -> None:
+    """Indexes that moved to Yahoo (e.g. SENSEX, once estimated from NIFTY): drop rows from the old source."""
+    for s in db.execute(select(Stock).where(Stock.exchange == Exchange.INDEX)).scalars():
+        if not has_yahoo_ticker(s):
+            continue
+        has_yahoo = db.execute(
+            select(StockPrice.id).where(StockPrice.stock_id == s.id, StockPrice.source == "yahoo").limit(1)
+        ).first()
+        if has_yahoo:
+            n = db.execute(delete(StockPrice).where(StockPrice.stock_id == s.id, StockPrice.source != "yahoo")).rowcount
+            if n:
+                log.info("%s: removed %d rows from its previous source", s.symbol, n)
+                refresh_snapshot(db, s.id)
+    db.commit()
 
 
 def purge_demo_where_real_exists(db) -> None:
@@ -126,7 +144,67 @@ def history_payload(bars, source: str | None, daily_from: date) -> dict:
     }
 
 
-def export(out: Path, discovery: dict | None = None, history: dict | None = None) -> dict:
+def export_intraday(out: Path, settings, budget_seconds: float, workers: int = 3) -> set[int]:
+    """Write 5-minute closes of each stock's latest session (for the 1-day chart).
+
+    Most important first (indexes, U.S. stocks, then NSE stocks by traded value), until the
+    time budget runs out or Yahoo starts refusing. Returns the ids of stocks that got a file.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.ingestion.http import CachedHttpClient
+    from app.ingestion.nse import BROWSER_HEADERS
+    from app.ingestion.yahoo import YahooChartProvider
+
+    d = out / "intraday"
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    with session_factory()() as db:
+        stocks = list(db.execute(select(Stock).where(Stock.is_active.is_(True))).scalars())
+        snaps = latest_snapshots(db, [s.id for s in stocks])
+        last = {
+            sid: (c or 0) * (v or 0)
+            for sid, c, v in db.execute(
+                select(StockPrice.stock_id, StockPrice.close, StockPrice.volume)
+                .join(DailyMarketSnapshot, (DailyMarketSnapshot.stock_id == StockPrice.stock_id)
+                      & (DailyMarketSnapshot.snapshot_date == StockPrice.trade_date))
+                .where(StockPrice.source != "demo")
+            )
+        }
+    todo = [s for s in stocks if s.id in last and snaps.get(s.id)]
+    rank = {Exchange.INDEX: 0, Exchange.NASDAQ: 1, Exchange.NYSE: 1, Exchange.NSE: 2}
+    todo.sort(key=lambda s: (rank.get(s.exchange, 3), -float(last[s.id])))
+    t0 = time.monotonic()
+    state = {"fail_streak": 0}
+    done: set[int] = set()
+
+    def work(chunk: list[Stock]) -> None:
+        client = CachedHttpClient(
+            settings.data_cache_dir, settings.http_timeout_seconds, 1,
+            headers={"User-Agent": BROWSER_HEADERS["User-Agent"], "Accept": "application/json"},
+        )
+        yahoo = YahooChartProvider(client, settings.yahoo_base_url, min_interval=0.3)
+        for s in chunk:
+            if time.monotonic() - t0 > budget_seconds or state["fail_streak"] > 40:
+                return
+            try:
+                payload = yahoo.intraday(s, snaps[s.id].snapshot_date)
+                state["fail_streak"] = 0
+            except Exception:
+                state["fail_streak"] += 1
+                continue
+            if payload:
+                (d / f"{safe_name(s)}.json").write_text(json.dumps(payload, separators=(",", ":")))
+                done.add(s.id)
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(work, [todo[i::workers] for i in range(workers)]))
+    log.info("intraday: %d of %d stocks in %.0fs", len(done), len(todo), time.monotonic() - t0)
+    return done
+
+
+def export(out: Path, discovery: dict | None = None, history: dict | None = None, intraday: set[int] | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     hist_dir = out / "history"
     if hist_dir.exists():
@@ -146,7 +224,8 @@ def export(out: Path, discovery: dict | None = None, history: dict | None = None
                 db.execute(select(StockPrice).where(StockPrice.stock_id == s.id).order_by(StockPrice.trade_date)).scalars()
             )
             acts = all_actions.get(s.id, [])
-            bars = adjust_bars(raw, acts)
+            # NSE rows are raw and get back-adjusted; Yahoo rows (U.S.) arrive adjusted already.
+            bars = adjust_bars(raw, acts if s.exchange == Exchange.NSE else [])
             source = raw[-1].source if raw else None
             sources[source or "none"] = sources.get(source or "none", 0) + 1
             row = {
@@ -173,6 +252,8 @@ def export(out: Path, discovery: dict | None = None, history: dict | None = None
             if recent:
                 # The static app rescales holdings bought before these ex-dates.
                 row["actions"] = recent
+            if intraday and s.id in intraday:
+                row["intraday"] = True
             if s.provider_symbol and s.provider_symbol.startswith("DERIVED:"):
                 row["derived_from"] = s.provider_symbol.split(":")[1].split("|")[0]
             rows.append(row)
@@ -271,27 +352,26 @@ def main() -> None:
                         "deactivated_funds": len(res.deactivated),
                         "instrument_types": res.instrument_types,
                     }
-                exchanges = (Exchange.NSE,) if market == "IN" else US_EXCHANGES
-                active = {
-                    s for (s,) in db.execute(
-                        select(Stock.symbol).where(Stock.is_active.is_(True), Stock.exchange.in_(exchanges))
-                    )
-                }
+                wanted = list(db.execute(select(Stock).where(Stock.is_active.is_(True))).scalars())
+                if market == "IN":
+                    wanted = [s for s in wanted if s.exchange == Exchange.NSE]
+                else:  # U.S. stocks and the indexes that also come from Yahoo
+                    wanted = [s for s in wanted if s.exchange in US_EXCHANGES or has_yahoo_ticker(s)]
+                real_source = "nse_bhavcopy" if market == "IN" else "yahoo"
                 with_real = {
-                    s for (s,) in db.execute(
-                        select(Stock.symbol).join(StockPrice, StockPrice.stock_id == Stock.id)
-                        .where(StockPrice.source != "demo", Stock.exchange.in_(exchanges)).distinct()
-                    )
+                    i for (i,) in db.execute(select(StockPrice.stock_id).where(StockPrice.source == real_source).distinct())
                 }
-                missing = sorted(active - with_real)
+                missing = sorted(s.symbol for s in wanted if s.id not in with_real)
                 deep = market == "IN" and deep_minutes > 0
                 if deep and current_frontier(db) is None:
                     missing = []  # first run: the deep backfill below loads everything
                 run = None
                 if missing:
-                    # Stocks added after the deep backfill passed: load ~a year for just those.
+                    # New stocks: about a year for NSE (the deep backfill adds older years),
+                    # the full history back to 2000 from Yahoo.
+                    days = 400 if market == "IN" else (date.today() - YAHOO_HISTORY_START).days + 3
                     run = run_ingestion(
-                        db, market=market, trigger="github-actions", backfill_days=400, symbols=missing, providers=providers
+                        db, market=market, trigger="github-actions", backfill_days=days, symbols=missing, providers=providers
                     )
                     log.info("%s backfill of %d new stocks: %s ok=%s failed=%s",
                              market, len(missing), run.status, run.symbols_ok, run.symbols_failed)
@@ -306,11 +386,14 @@ def main() -> None:
                         budget_seconds=deep_minutes * 60, daily_days=DAILY_DAYS,
                     )
                     history = result.as_dict()
-                    thinned = thin_old_rows(db, datetime.now(timezone.utc).date() - timedelta(days=DAILY_DAYS))
                     for i in [s.id for s in db.execute(select(Stock).where(Stock.exchange == Exchange.INDEX)).scalars()]:
                         refresh_snapshot(db, i)
                     db.commit()
-                    log.info("deep history: %s; thinned %d old daily rows in %.0fs", history, thinned, time.monotonic() - t)
+                    log.info("deep history: %s in %.0fs", history, time.monotonic() - t)
+            # Old rows (NSE deep history, Yahoo's full histories) are kept as one close per week.
+            thinned = thin_old_rows(db, datetime.now(timezone.utc).date() - timedelta(days=DAILY_DAYS))
+            log.info("thinned %d old daily rows", thinned)
+            purge_replaced_sources(db)
         added, removed = recompute_actions(db)
         log.info("corporate actions: %d added, %d removed", added, removed)
         if added or removed:
@@ -325,7 +408,14 @@ def main() -> None:
     if get_engine().dialect.name == "sqlite":
         with get_engine().connect() as conn:
             conn.exec_driver_sql("VACUUM")
-    meta = export(args.out, discovery, history)
+    intraday: set[int] = set()
+    minutes = float(os.environ.get("INTRADAY_MINUTES", "8"))
+    if not args.skip_ingest and settings.market_data_mode == "live" and minutes > 0:
+        try:
+            intraday = export_intraday(args.out, settings, minutes * 60)
+        except Exception:
+            log.exception("intraday export failed")
+    meta = export(args.out, discovery, history, intraday)
     log.info("Exported: %s", json.dumps({k: v for k, v in meta.items() if k != "sources"}))
 
 

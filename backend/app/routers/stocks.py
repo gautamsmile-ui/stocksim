@@ -50,7 +50,7 @@ def stock_detail(exchange: str, symbol: str, db: Session = Depends(get_db)):
 def stock_history(
     exchange: str,
     symbol: str,
-    range: Literal["1M", "3M", "6M", "1Y", "3Y", "ALL"] = "1Y",
+    range: Literal["1D", "1W", "1M", "3M", "6M", "1Y", "3Y", "5Y", "ALL"] = "1Y",
     db: Session = Depends(get_db),
 ):
     return market_service.stock_history(db, market_service.get_stock(db, exchange, symbol), range)
