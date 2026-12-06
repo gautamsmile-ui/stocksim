@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { currencySymbol, date, points, stockPath } from "../lib/format";
 import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner } from "../components/ui";
+import { PICKS } from "../lib/picks";
 
 // Each tab filters on the exchange explicitly so the lists never overlap.
 const MARKETS = [
-  { v: "", label: "All", exchange: undefined },
-  { v: "IN", label: "India (NSE)", exchange: "NSE" },
-  { v: "US", label: "U.S.", exchange: undefined },
-  { v: "INDEX", label: "Indexes", exchange: "INDEX" },
+  { v: "", label: "Everything", exchange: undefined },
+  { v: "IN", label: "🇮🇳 India", exchange: "NSE" },
+  { v: "US", label: "🇺🇸 USA", exchange: undefined },
+  { v: "INDEX", label: "📊 Indexes", exchange: "INDEX" },
 ];
 const SORTS = [
-  { v: "symbol", label: "Symbol" },
-  { v: "-change_percent", label: "Top gainers" },
-  { v: "change_percent", label: "Top losers" },
-  { v: "-price", label: "Price: high → low" },
-  { v: "price", label: "Price: low → high" },
+  { v: "symbol", label: "A → Z" },
+  { v: "-change_percent", label: "Climbing most today 🚀" },
+  { v: "change_percent", label: "Dropping most today 🌧️" },
+  { v: "-price", label: "Most expensive first" },
+  { v: "price", label: "Cheapest first" },
 ];
 
 export default function Markets() {
@@ -57,19 +58,34 @@ export default function Markets() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Markets</h1>
-        <p className="text-sm text-slate-500">Latest end-of-day closes. Prices shown in virtual points (1 point = 1 unit of the stock's trading currency).</p>
+        <h1 className="text-2xl">Explore stocks 🔎</h1>
+        <p className="text-slate-500">Tap a company to see its chart and buy shares. Prices are in coins: 1 coin = 1 rupee for Indian companies, 1 dollar for U.S. ones.</p>
       </div>
 
+      {!params.get("q") && !market && page === 1 && (
+        <div className="card">
+          <h2 className="mb-3 text-lg">Companies you might know</h2>
+          <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+            {PICKS.map((p) => (
+              <Link key={p.symbol} to={stockPath(p.exchange, p.symbol)}
+                className="flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 hover:border-brand-200 hover:bg-brand-50">
+                <span className="text-xl" aria-hidden>{p.emoji}</span>
+                <span className="leading-tight"><span className="block text-sm font-extrabold">{p.symbol}</span><span className="text-xs text-slate-500">{p.label}</span></span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="card flex flex-col gap-3 lg:flex-row lg:items-center">
-        <input className="input lg:max-w-xs" placeholder="Search symbol or company…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+        <input className="input lg:max-w-xs" placeholder="Search a company, e.g. Apple or Tata…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {MARKETS.map((m) => (
             <button key={m.v} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${market === m.v ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
           ))}
         </div>
         <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Sector">
-          <option value="">All sectors</option>
+          <option value="">All kinds of business</option>
           {sectors.data?.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <select className="input lg:w-48" value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort">
@@ -79,22 +95,22 @@ export default function Markets() {
       </div>
 
       <div className="card">
-        {isLoading ? <Spinner /> : error ? <ErrorBox error={error} /> : !data?.items.length ? <Empty>No stocks match your filters.</Empty> : (
+        {isLoading ? <Spinner /> : error ? <ErrorBox error={error} /> : !data?.items.length ? <Empty>No stocks found. Try a different word! 🔍</Empty> : (
           <>
             <div className="-mx-4 overflow-x-auto sm:mx-0">
               <table className="min-w-full divide-y divide-slate-100">
                 <thead>
                   <tr>
-                    <th className="th">Symbol</th><th className="th hidden md:table-cell">Company</th><th className="th hidden lg:table-cell">Sector</th>
-                    <th className="th text-right">Latest close</th><th className="th text-right">Change</th><th className="th text-right">% Change</th>
-                    <th className="th hidden sm:table-cell">As of</th>
+                    <th className="th">Stock</th><th className="th hidden md:table-cell">Company</th><th className="th hidden lg:table-cell">Business</th>
+                    <th className="th text-right">Price</th><th className="th text-right">Today</th><th className="th text-right">Today %</th>
+                    <th className="th hidden sm:table-cell">Price date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.items.map((s) => (
                     <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(stockPath(s.exchange, s.symbol))}>
                       <td className="td">
-                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Simulated prices, not real market data">Sim</span>}</div>
+                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Practice prices, not real market data">Practice price</span>}</div>
                         <div className="max-w-[12rem] truncate text-xs text-slate-500 md:hidden">{s.company_name}</div>
                       </td>
                       <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>
@@ -111,7 +127,7 @@ export default function Markets() {
               </table>
             </div>
             <div className="mt-2 flex items-center justify-between text-sm text-slate-500">
-              <span>{data.total} {market === "INDEX" ? "indexes" : "stocks"}</span>
+              <span>{data.total.toLocaleString()} {market === "INDEX" ? "indexes" : "to explore"}</span>
               <Pagination page={data.page} pages={data.pages} onChange={(p) => update({ page: String(p) })} />
             </div>
           </>

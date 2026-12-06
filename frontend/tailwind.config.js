@@ -8,8 +8,9 @@ import plugin from "tailwindcss/plugin";
  */
 const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"];
 const TINTED = ["amber", "rose", "emerald", "sky", "orange", "indigo", "fuchsia", "violet", "teal"];
-const brand = { 50: "#eef6ff", 100: "#d9eaff", 200: "#bcd7ff", 500: "#2f6fed", 600: "#1f5ad6", 700: "#1a47a8", 800: "#163a85" };
-const brandDark = { 50: "#0f1d3d", 100: "#16295a", 200: "#1d3a7a", 500: "#4f86f2", 600: "#2f6fed", 700: "#8fb4ff", 800: "#b8d0ff" };
+// Brand: a friendly grape purple (the logo and "money growing" accents are green).
+const brand = { 50: "#f5f3ff", 100: "#ede9fe", 200: "#ddd6fe", 500: "#8b5cf6", 600: "#7c3aed", 700: "#6d28d9", 800: "#5b21b6" };
+const brandDark = { 50: "#1e1538", 100: "#2a1d52", 200: "#3b2a73", 500: "#a78bfa", 600: "#7c3aed", 700: "#c4b5fd", 800: "#ddd6fe" };
 
 const rgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);
@@ -44,7 +45,7 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
-      fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+      fontFamily: { sans: ["Nunito Variable", "Nunito", "ui-rounded", "ui-sans-serif", "system-ui", "sans-serif"] },
       colors: {
         slate: scale("slate", SHADES),
         ...Object.fromEntries(TINTED.map((n) => [n, scale(n, SHADES)])),

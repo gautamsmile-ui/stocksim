@@ -5,7 +5,7 @@ import { chartColors, useTheme } from "../lib/theme";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export default function PriceChart({ data }: { data: PricePoint[] }) {
+export default function PriceChart({ data, intraday = false }: { data: PricePoint[]; intraday?: boolean }) {
   const { dark } = useTheme();
   const c = chartColors(dark);
   const series = data.map((p) => ({ d: p.trade_date, close: Number(p.close) }));
@@ -14,7 +14,8 @@ export default function PriceChart({ data }: { data: PricePoint[] }) {
   const spanDays = series.length > 1 ? (Date.parse(series[series.length - 1].d) - Date.parse(series[0].d)) / 86_400_000 : 0;
   // Short ranges: "05 Dec"; a year or more: "Dec '24"; many years: "2014".
   const tick = (v: string) =>
-    spanDays > 6 * 365 ? v.slice(0, 4)
+    intraday ? v.slice(11, 16)
+    : spanDays > 6 * 365 ? v.slice(0, 4)
     : spanDays > 300 ? `${MONTHS[Number(v.slice(5, 7)) - 1]} '${v.slice(2, 4)}`
     : date(v).slice(0, 6);
   return (
@@ -31,8 +32,8 @@ export default function PriceChart({ data }: { data: PricePoint[] }) {
           <XAxis dataKey="d" tickFormatter={tick} tick={{ fontSize: 11, fill: c.axis }} minTickGap={40} tickLine={false} axisLine={false} />
           <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: c.axis }} width={64} tickFormatter={(v: number) => points(v, 0)} tickLine={false} axisLine={false} />
           <Tooltip
-            formatter={(v: number) => [points(v), "Close"]}
-            labelFormatter={(l: string) => date(l)}
+            formatter={(v: number) => [points(v), "Price"]}
+            labelFormatter={(l: string) => (intraday ? `${date(l.slice(0, 10))}, ${l.slice(11, 16)}` : date(l))}
             contentStyle={{ borderRadius: 8, border: `1px solid ${c.tooltipBorder}`, background: c.tooltipBg, color: c.text, fontSize: 12 }}
             labelStyle={{ color: c.text }}
           />

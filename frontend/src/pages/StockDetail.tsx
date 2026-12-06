@@ -8,13 +8,23 @@ import PriceChart from "../components/PriceChart";
 import TradePanel from "../components/TradePanel";
 import TransactionsTable from "../components/TransactionsTable";
 import SellDialog from "../components/SellDialog";
+import type { Holding } from "../lib/types";
 
-const RANGES = ["1M", "3M", "6M", "1Y", "3Y", "5Y", "ALL"];
+const RANGES = ["1D", "1W", "1M", "3M", "6M", "1Y", "5Y", "ALL"];
+const RANGE_LABEL: Record<string, string> = { ALL: "MAX" };
+const SOURCES: Record<string, string> = {
+  nse_bhavcopy: "NSE (National Stock Exchange of India) · adjusted for splits and bonuses",
+  nse_indices: "NSE index closes",
+  yahoo: "Yahoo Finance · adjusted for splits",
+  yahoo_intraday: "Yahoo Finance · every 5 minutes",
+  alpha_vantage: "Alpha Vantage",
+  demo: "practice prices (not real market data)",
+};
 
 export default function StockDetail() {
   const { exchange = "", symbol = "" } = useParams();
   const [range, setRange] = useState("1Y");
-  const [selling, setSelling] = useState(false);
+  const [selling, setSelling] = useState<Holding | null>(null);
   const stock = useQuery({ queryKey: ["stock", exchange, symbol], queryFn: () => api.stock(exchange, symbol) });
   const history = useQuery({ queryKey: ["history", exchange, symbol, range], queryFn: () => api.history(exchange, symbol, range) });
   const stockId = stock.data?.id;
@@ -31,77 +41,77 @@ export default function StockDetail() {
   const rangeLow = pts.length ? Math.min(...pts.map((p) => Number(p.low))) : null;
   const rangeReturn = pts.length > 1 ? ((Number(last.close) - Number(pts[0].close)) / Number(pts[0].close)) * 100 : null;
   const h = holding.data;
+  const intraday = history.data?.source === "yahoo_intraday";
 
   return (
     <div className="space-y-4">
-      <Link to="/markets" className="text-sm text-brand-700 hover:underline">← Markets</Link>
+      <Link to="/markets" className="text-sm font-bold text-brand-700 hover:underline">← Explore</Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{s.symbol}</h1>
+            <h1 className="text-2xl">{s.symbol}</h1>
             <ExchangeBadge exchange={s.exchange} />
-            {!s.is_active && <span className="pill bg-slate-200 text-slate-600">Inactive</span>}
-            {history.data?.source === "demo" && <span className="pill bg-amber-100 text-amber-800">Simulated prices</span>}
+            {!s.is_active && <span className="pill bg-slate-200 text-slate-600">Not available</span>}
+            {s.source === "demo" && <span className="pill bg-amber-100 text-amber-800">Practice prices</span>}
           </div>
-          <p className="text-slate-600">{s.company_name}</p>
+          <p className="font-semibold text-slate-600">{s.company_name}</p>
           {s.exchange === "INDEX" && (
-            <p className="mt-1 max-w-xl rounded-lg bg-violet-50 px-3 py-1.5 text-xs text-violet-800">
-              Market index. You can invest in it like an index fund: one unit costs the index level in points.
+            <p className="mt-1 max-w-xl rounded-xl bg-teal-50 px-3 py-1.5 text-xs text-teal-800">
+              📊 This is an index: a scoreboard for a whole group of companies. Investing in it is like buying a little bit of all of
+              them at once. One unit costs the index level in coins.
               {s.derived_from && ` This level is estimated from ${s.derived_from} (SENSEX has tracked it at about 3.3×), not BSE's official value.`}
-              {history.data?.source === "demo" && " Its level is simulated, not real market data."}
+              {s.source === "demo" && " Its level is a practice number, not real market data."}
             </p>
           )}
           <p className="text-xs text-slate-500">
-            {s.exchange === "INDEX" ? `${s.sector ?? "Index"} · Quoted in ${s.currency}` : <>{s.sector ?? "Sector n/a"} · Trades in {s.currency} ({currencySymbol(s.currency)})</>}{s.isin ? ` · ISIN ${s.isin}` : ""}
+            {s.exchange === "INDEX" ? `${s.sector ?? "Index"} · Quoted in ${s.currency}` : <>{s.sector ?? "Business"} · 1 coin = 1 {s.currency === "INR" ? "rupee" : s.currency === "USD" ? "U.S. dollar" : s.currency} ({currencySymbol(s.currency)})</>}{s.isin ? ` · ISIN ${s.isin}` : ""}
           </p>
         </div>
         <div className="text-right">
-          <div className="text-3xl font-semibold tabular-nums">{points(s.quote.latest_close)} <span className="text-base font-normal text-slate-500">pts</span></div>
+          <div className="text-3xl font-extrabold tabular-nums">{points(s.quote.latest_close)} <span className="text-base font-semibold text-slate-500">coins</span></div>
           <Change points={s.quote.change_points} pct={s.quote.change_percent} className="text-sm" />
-          <div className="text-xs text-slate-500">Close on {date(s.quote.snapshot_date)} · prev. {points(s.quote.previous_close)}</div>
+          <div className="text-xs text-slate-500">Price on {date(s.quote.snapshot_date)} · the day before: {points(s.quote.previous_close)}</div>
         </div>
       </div>
 
+      {selling && portfolio.data && <SellDialog holding={selling} available={portfolio.data.available_points} onClose={() => setSelling(null)} />}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <div className="card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Price history <span className="text-sm font-normal text-slate-500">({["3Y", "5Y", "ALL"].includes(range) ? "weekly before 2 years, then daily" : "daily close"})</span></h2>
+              <h2 className="text-lg">How the price moved <span className="text-sm font-semibold text-slate-500">({intraday ? `every 5 minutes on ${date(pts[0]?.trade_date.slice(0, 10))}` : range === "1D" ? "last two daily prices" : ["5Y", "ALL"].includes(range) ? "weekly, then daily for the last 2 years" : "daily"})</span></h2>
               <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-xs font-medium">
                 {RANGES.map((r) => (
-                  <button key={r} onClick={() => setRange(r)} className={`rounded-md px-2.5 py-1 ${range === r ? "bg-surface shadow-sm" : "text-slate-500"}`}>{r}</button>
+                  <button key={r} onClick={() => setRange(r)} className={`rounded-md px-2.5 py-1 ${range === r ? "bg-surface shadow-sm" : "text-slate-500"}`}>{RANGE_LABEL[r] ?? r}</button>
                 ))}
               </div>
             </div>
-            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} /> : <Empty>No price history yet.</Empty>}
+            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} /> : <Empty>No price history yet.</Empty>}
             {pts.length > 0 && (
               <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-slate-500">{range} high</dt><dd className="tabular-nums">{points(rangeHigh)}</dd></div>
-                <div><dt className="text-slate-500">{range} low</dt><dd className="tabular-nums">{points(rangeLow)}</dd></div>
-                <div><dt className="text-slate-500">{range} return</dt><dd className={`tabular-nums ${tone(rangeReturn)}`}>{percent(rangeReturn)}</dd></div>
-                <div><dt className="text-slate-500">{range === "ALL" ? "Since" : `Volume (${date(last.trade_date)})`}</dt><dd className="tabular-nums">{range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-IN")}</dd></div>
+                <div><dt className="text-slate-500">Highest</dt><dd className="font-bold tabular-nums">{points(rangeHigh)}</dd></div>
+                <div><dt className="text-slate-500">Lowest</dt><dd className="font-bold tabular-nums">{points(rangeLow)}</dd></div>
+                <div><dt className="text-slate-500">{range === "1D" ? "Change that day" : "Change in this time"}</dt><dd className={`font-bold tabular-nums ${tone(rangeReturn)}`}>{percent(rangeReturn)}</dd></div>
+                <div><dt className="text-slate-500">{intraday ? "Last price at" : range === "ALL" ? "Prices since" : "Shares traded (last day)"}</dt>
+                  <dd className="font-bold tabular-nums">{intraday ? last.trade_date.slice(11) : range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-IN")}</dd></div>
               </dl>
             )}
             {history.data?.source && (
-              <p className="mt-2 text-xs text-slate-400">
-                Source: {history.data.source === "nse_bhavcopy" ? "NSE bhavcopy" : history.data.source === "nse_indices" ? "NSE index closes" : history.data.source === "alpha_vantage" ? "Alpha Vantage" : history.data.source === "demo" ? "simulated prices (not real market data)" : history.data.source}
-                {history.data.source === "nse_bhavcopy" && " · adjusted for splits and bonuses"}
-              </p>
+              <p className="mt-2 text-xs text-slate-400">Prices from: {SOURCES[history.data.source] ?? history.data.source}</p>
             )}
           </div>
 
           {h && (
             <div className="card">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="font-semibold">Your position</h2>
-                <button className="btn-danger px-3 py-1.5" onClick={() => setSelling(true)}>Sell…</button>
+                <h2 className="text-lg">Your {s.symbol} shares</h2>
+                <button className="btn-danger px-3 py-1.5" onClick={() => setSelling(h)}>Sell…</button>
               </div>
-              {selling && portfolio.data && <SellDialog holding={h} available={portfolio.data.available_points} onClose={() => setSelling(false)} />}
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-slate-500">Quantity</dt><dd className="tabular-nums">{qty(h.quantity)}</dd></div>
-                <div><dt className="text-slate-500">Avg. cost</dt><dd className="tabular-nums">{points(h.average_cost_points)}</dd></div>
-                <div><dt className="text-slate-500">Market value</dt><dd className="tabular-nums">{points(h.market_value_points)}</dd></div>
-                <div><dt className="text-slate-500">Unrealized P/L</dt>
+                <div><dt className="text-slate-500">Shares</dt><dd className="font-bold tabular-nums">{qty(h.quantity)}</dd></div>
+                <div><dt className="text-slate-500">You paid (each)</dt><dd className="font-bold tabular-nums">{points(h.average_cost_points)}</dd></div>
+                <div><dt className="text-slate-500">Worth now</dt><dd className="font-bold tabular-nums">{points(h.market_value_points)}</dd></div>
+                <div><dt className="text-slate-500">Profit if you sold</dt>
                   <dd className={`tabular-nums ${tone(h.unrealized_pnl_points)}`}>{signedPoints(h.unrealized_pnl_points)} ({percent(h.unrealized_pnl_percent)})</dd></div>
               </dl>
             </div>
@@ -109,12 +119,12 @@ export default function StockDetail() {
 
           {txns.data && txns.data.items.length > 0 && (
             <div className="card">
-              <h2 className="mb-3 font-semibold">Your {s.symbol} transactions</h2>
+              <h2 className="mb-3 text-lg">Your {s.symbol} buys and sells</h2>
               <TransactionsTable items={txns.data.items} compact />
             </div>
           )}
         </div>
-        <div className="lg:sticky lg:top-20 lg:self-start">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <TradePanel stock={s} holding={h ?? null} portfolio={portfolio.data} />
         </div>
       </div>

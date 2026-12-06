@@ -28,30 +28,30 @@ export default function Portfolio() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Portfolio</h1>
-        <p className="text-sm text-slate-500">Simulated holdings valued at the latest daily close. Virtual points — not real money. Tap <b>Sell</b> on a holding to turn it back into points.</p>
+        <h1 className="text-2xl">My stocks 📈</h1>
+        <p className="text-slate-500">Everything you own, valued at the latest daily price. Tap <b>Sell</b> to turn shares back into coins (and collect your profit!).</p>
       </div>
       {selling && <SellDialog holding={selling} available={p.available_points} onClose={() => setSelling(null)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Total value" value={points(p.total_value_points)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} overall</span>} />
-        <StatCard label="Available points" value={points(p.available_points)} />
-        <StatCard label="Current value" value={points(p.holdings_value_points)} sub={`invested ${points(p.invested_points)}`} />
-        <StatCard label="Unrealized P/L" value={<span className={tone(p.unrealized_pnl_points)}>{signedPoints(p.unrealized_pnl_points)}</span>} />
-        <StatCard label="Realized P/L" value={<span className={tone(p.realized_pnl_points)}>{signedPoints(p.realized_pnl_points)}</span>} />
+        <StatCard label="All your coins" value={points(p.total_value_points, 0)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} since you started</span>} />
+        <StatCard label="Coins to spend" value={points(p.available_points, 0)} />
+        <StatCard label="Stocks are worth" value={points(p.holdings_value_points, 0)} sub={`you paid ${points(p.invested_points, 0)}`} />
+        <StatCard label="Profit if you sold" value={<span className={tone(p.unrealized_pnl_points)}>{signedPoints(p.unrealized_pnl_points, 0)}</span>} />
+        <StatCard label="Profit collected" value={<span className={tone(p.realized_pnl_points)}>{signedPoints(p.realized_pnl_points, 0)}</span>} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card lg:col-span-2">
-          <h2 className="mb-3 font-semibold">Holdings</h2>
-          {!p.holdings.length ? <Empty>You have no holdings. <Link to="/markets" className="text-brand-700 hover:underline">Browse markets</Link> to invest.</Empty> : (
+        <div className="card min-w-0 lg:col-span-2">
+          <h2 className="mb-3 text-lg">Your shares</h2>
+          {!p.holdings.length ? <Empty>You don't own any shares yet. <Link to="/markets" className="font-bold text-brand-700 hover:underline">Explore stocks</Link> and plant your first seed! 🌱</Empty> : (
             <div className="-mx-4 overflow-x-auto sm:mx-0">
               <table className="min-w-full divide-y divide-slate-100">
                 <thead>
                   <tr>
-                    <th className="th">Stock</th><th className="th text-right">Qty</th><th className="th text-right">Avg cost</th>
-                    <th className="th text-right">Last close</th><th className="th text-right">Value</th><th className="th text-right">Unrealized P/L</th>
-                    <th className="th hidden text-right xl:table-cell">Day</th><th className="th hidden text-right xl:table-cell">Alloc.</th>
+                    <th className="th">Stock</th><th className="th text-right">Shares</th><th className="th text-right">You paid</th>
+                    <th className="th text-right">Price now</th><th className="th text-right">Worth</th><th className="th text-right">Profit</th>
+                    <th className="th hidden text-right xl:table-cell">Today</th><th className="th hidden text-right xl:table-cell">Share of all</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -82,16 +82,16 @@ export default function Portfolio() {
           )}
         </div>
         <div className="card">
-          <h2 className="mb-3 font-semibold">Allocation by stock</h2>
-          {alloc.length ? <AllocationChart items={alloc} /> : <Empty>Nothing allocated yet.</Empty>}
+          <h2 className="mb-3 text-lg">Your basket 🧺</h2>
+          {alloc.length ? <AllocationChart items={alloc} /> : <Empty>Your basket is empty.</Empty>}
         </div>
       </div>
 
       <div className="card">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Transaction history</h2>
+          <h2 className="text-lg">Everything you bought and sold</h2>
           <select className="input w-36" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type filter">
-            <option value="">All types</option><option value="BUY">Buys</option><option value="SELL">Sells</option>
+            <option value="">Buys and sells</option><option value="BUY">Only buys</option><option value="SELL">Only sells</option>
           </select>
         </div>
         {txns.isLoading ? <Spinner /> : txns.error ? <ErrorBox error={txns.error} /> : (

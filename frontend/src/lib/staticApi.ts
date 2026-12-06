@@ -352,13 +352,14 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
 }
 
 // ------------------------------------------------------------------ public API (same shape as the server API)
-const RANGE_DAYS: Record<string, number | null> = { "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, ALL: null };
+const RANGE_DAYS: Record<string, number | null> = { "1D": 1, "1W": 7, "1M": 31, "3M": 92, "6M": 183, "1Y": 366, "3Y": 3 * 366, "5Y": 5 * 366, ALL: null };
 
 /**
  * History files (already adjusted for splits/bonuses/demergers):
  *   d0 first date, dd day gaps, c closes for every row; o/h/l/v only for the daily
  *   tail starting at row n (older rows are one close per week).
  */
+interface IntradayFile { d: string; tz: string; m: number[]; c: number[]; pc: number | null }
 interface HistFile { source: string | null; d0: string | null; dd: number[]; c: number[]; n: number; o: number[]; h: number[]; l: number[]; v: number[] }
 function expandHistory(f: HistFile): PricePoint[] {
   if (!f.d0) return [];
@@ -376,13 +377,15 @@ function expandHistory(f: HistFile): PricePoint[] {
 }
 
 export const staticApi = {
+  // The static (kid-friendly) edition logs in with a nickname; older profiles used an email
+  // address, which still works in the same field. Nothing leaves the device.
   register: async (email: string, password: string, display_name: string): Promise<TokenResponse> => {
     email = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(422, "email: enter a valid email address");
-    if (password.length < 8) throw new ApiError(422, "password: must be at least 8 characters");
-    if (!display_name.trim()) throw new ApiError(422, "display_name: must not be blank");
+    if (email.length < 2 || email.length > 40) throw new ApiError(422, "Pick a nickname with 2 to 40 letters");
+    if (password.length < 4) throw new ApiError(422, "Your secret password needs at least 4 characters");
+    if (!display_name.trim()) display_name = email;
     const all = users();
-    if (Object.values(all).some((u) => u.email === email)) throw new ApiError(409, "A profile with this email already exists in this browser");
+    if (Object.values(all).some((u) => u.email === email)) throw new ApiError(409, "That nickname is already taken on this device — try another one, or log in");
     const { salt, hash } = await hashPassword(password);
     const u: LUser = { id: crypto.randomUUID(), email, display_name: display_name.trim(), salt, hash, created_at: nowIso() };
     all[u.id] = u;
@@ -394,7 +397,7 @@ export const staticApi = {
   login: async (email: string, password: string): Promise<TokenResponse> => {
     const u = Object.values(users()).find((x) => x.email === email.trim().toLowerCase());
     if (!u || (await hashPassword(password, u.salt)).hash !== u.hash) {
-      throw new ApiError(401, "Invalid email or password. Profiles are saved per browser — sign up here if you created yours on another device.");
+      throw new ApiError(401, "Nickname or password doesn't match. Profiles are saved on each device — if you made yours somewhere else, make a new one here.");
     }
     return { access_token: u.id, token_type: "bearer", expires_in: 0, user: toUser(u) };
   },
@@ -436,8 +439,22 @@ export const staticApi = {
   history: async (exchange: string, symbol: string, range: string): Promise<StockHistory> => {
     const s = await staticApi.stock(exchange, symbol);
     const file = `${s.exchange}_${s.symbol.replace(/[^A-Za-z0-9-]/g, "_")}.json`;
+    if (range === "1D" && s.intraday) {
+      // 5-minute prices of the latest trading day: "2026-12-04T09:15" style points.
+      try {
+        const f = await getJson<IntradayFile>(`intraday/${file}`);
+        const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+        const pts = f.m.map((m, i) => {
+          const c = String(f.c[i]);
+          return { trade_date: `${f.d}T${hm(m)}`, open: c, high: c, low: c, close: c, volume: 0 };
+        });
+        if (f.pc != null) pts.unshift({ ...pts[0], trade_date: `${f.d}T${hm(f.m[0] - 5)}`, open: String(f.pc), high: String(f.pc), low: String(f.pc), close: String(f.pc) });
+        return { stock_id: s.id, range, source: "yahoo_intraday", points: pts };
+      } catch { /* fall back to the last two daily closes */ }
+    }
     const f = await getJson<HistFile>(`history/${file}`);
     const all = expandHistory(f);
+    if (range === "1D") return { stock_id: s.id, range, source: f.source, points: all.slice(-2) };
     const days = range in RANGE_DAYS ? RANGE_DAYS[range] : RANGE_DAYS["1Y"];
     const last = all.length ? Date.parse(all[all.length - 1].trade_date) : Date.now();
     const since = days ? new Date(last - days * 86_400_000).toISOString().slice(0, 10) : "";

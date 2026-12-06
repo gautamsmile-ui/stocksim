@@ -1,10 +1,13 @@
-# StockSim — points-based stock investing simulator
+# StockSprout — investing for kids
 
-Practise investing in **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** stocks and **market indexes** (NIFTY 50,
-SENSEX, NASDAQ, KOSPI and more) with **100,000 virtual points**. Runs on the web and as an **Android app**
-(see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.
-Prices are **end-of-day closes**, refreshed once per trading day. This is a simulation: there are no payments,
-no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
+A stock-market practice game for children. Kids start with **100,000 pretend coins** and invest in real
+**Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies and **market indexes** (NIFTY 50, SENSEX, S&P 500, NASDAQ,
+KOSPI and more) at **real prices**, learn with short lessons and quizzes, and celebrate when they sell for a profit.
+Runs on the web and as an **Android app** (see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.
+Prices are **end-of-day closes** (plus 5-minute prices for the latest day), refreshed every trading day. It's a
+game: there are no payments, no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
+
+(The code, package and repository names still say `stocksim`, the project's original name.)
 
 | Layer | Tech |
 |---|---|
@@ -13,7 +16,7 @@ no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 | Auth | Email + password (Argon2id hashing), JWT bearer tokens |
 | Jobs | APScheduler (separate process), plain-Python ingestion service so it can move to cron / Celery beat / a cloud scheduler |
 | Web | React 18 + TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts |
-| Tests | pytest (60 tests: pricing, orders, valuation, ingestion idempotency, providers, corporate actions, deep backfill, API) |
+| Tests | pytest (65 tests: pricing, orders, valuation, ingestion idempotency, NSE + Yahoo providers, corporate actions, deep backfill, API) |
 | Android | Capacitor 8 wrapper of the static build, built by GitHub Actions |
 
 ```
@@ -48,7 +51,7 @@ stocksim/
 The repository includes a **GitHub Pages edition** that runs entirely on GitHub:
 
 * **GitHub Actions** (`.github/workflows/deploy-pages.yml`) runs the same Python ingestion pipeline every
-  trading day: NSE after the Indian close, Alpha Vantage after the U.S. close. It keeps the price
+  trading day: NSE after the Indian close, Yahoo Finance after the U.S. close. It keeps the price
   history in a cached SQLite file, exports JSON data files, builds the React app and publishes it
   to the `gh-pages` branch.
 * The site reads those data files directly. Since there is no server, **profiles, portfolios and transactions
@@ -59,14 +62,12 @@ The repository includes a **GitHub Pages edition** that runs entirely on GitHub:
 Setup:
 
 1. Push this repository to GitHub (public repositories get GitHub Pages for free).
-2. Optional, for real U.S. prices: add the repository secret `ALPHA_VANTAGE_API_KEY` under
-   **Settings → Secrets and variables → Actions**.
-3. The first workflow run starts automatically on push. If the site link doesn't open afterwards, go to
+2. The first workflow run starts automatically on push. If the site link doesn't open afterwards, go to
    **Settings → Pages**, choose **Deploy from a branch**, select **gh-pages / (root)**, and save.
-4. Prices refresh automatically. To refresh now, open **Actions → Update prices & deploy site → Run workflow**.
+3. Prices refresh automatically. To refresh now, open **Actions → Update prices & deploy site → Run workflow**.
 
-Stocks that have no real data yet get **clearly labelled demo prices**. This happens when the Alpha Vantage key
-is missing, or when NSE blocks GitHub's servers. A "Demo" badge and a dashboard banner mark them, and real data
+Stocks that have no real data yet get **clearly labelled demo prices**. This happens when a source
+has no data for a symbol, or blocks GitHub's servers. A "Demo" badge and a dashboard banner mark them, and real data
 replaces them automatically on the next successful run. To turn this off, set `ALLOW_DEMO_FALLBACK: "false"`
 in the workflow.
 
@@ -170,7 +171,8 @@ All variables are documented in [`.env.example`](.env.example). The important on
 | `DATABASE_URL` | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pass@host:5432/stocksim`. |
 | `TEST_DATABASE_URL` | Database for pytest. If unset, tests use in-memory SQLite. |
 | `ADMIN_EMAILS` | Comma-separated emails that get the admin role (granted at sign-up or next login). |
-| `MARKET_DATA_MODE` | `live` (NSE + Alpha Vantage) or `demo`. |
+| `MARKET_DATA_MODE` | `live` (NSE + Yahoo Finance) or `demo`. |
+| `US_DATA_SOURCE` | `yahoo` (default, no key) or `alpha_vantage`. |
 | `ALPHA_VANTAGE_API_KEY` | Key for U.S. prices. |
 | `ALPHA_VANTAGE_MIN_INTERVAL_SECONDS` / `ALPHA_VANTAGE_DAILY_LIMIT` | Request pacing and daily budget (free tier: 5/min, 25/day). |
 | `NSE_ARCHIVE_BASE_URL` | Base URL of NSE archives (default `https://nsearchives.nseindia.com`). |
@@ -220,13 +222,23 @@ different issuer. The static export keeps daily rows for two years and one close
 
 ### Indexes
 NSE indexes (NIFTY 50, Next 50, Bank, IT, 500, Midcap 100, Smallcap 100, Auto, Pharma, FMCG, Metal) come from
-NSE's daily `ind_close_all_DDMMYYYY.csv`, matched by name including old names (`CNX Nifty`...). SENSEX is a BSE
-index without a comparable free archive; it is **estimated** as NIFTY 50 × 3.28 and labelled as such.
-International indexes (KOSPI, KOSDAQ, NASDAQ Composite, NASDAQ-100, S&P 500, Dow, Russell 2000, Nikkei, Hang Seng,
-Shanghai, FTSE 100, DAX, CAC 40, Euro Stoxx 50, ASX 200, TSX, Bovespa) are simulated. Indexes are tradable like an
-index fund: one unit costs the index level in points.
+NSE's daily `ind_close_all_DDMMYYYY.csv`, matched by name including old names (`CNX Nifty`...). SENSEX and the
+international indexes (KOSPI, KOSDAQ, NASDAQ Composite, NASDAQ-100, S&P 500, Dow, Russell 2000, Nikkei, Hang Seng,
+Shanghai, FTSE 100, DAX, CAC 40, Euro Stoxx 50, ASX 200, TSX, Bovespa) come from Yahoo Finance; their Yahoo
+ticker is the seed's `provider_symbol` (`^GSPC`, `^KS11`, `^BSESN`...). Indexes are tradable like an
+index fund: one unit costs the index level in coins.
 
-### U.S. — Alpha Vantage `TIME_SERIES_DAILY`
+### U.S. stocks and world indexes — Yahoo Finance chart API (`app/ingestion/yahoo.py`)
+* `query1.finance.yahoo.com/v8/finance/chart/<ticker>`: daily OHLCV back to 2000, no API key. `BRK.B` → `BRK-B`.
+* Prices arrive **split-adjusted**. When a split appears in the update window, the full history is reloaded and
+  open positions are rescaled; these rows are never back-adjusted a second time.
+* A session that is still trading is skipped, so a run during U.S. hours never stores a half-day close.
+* New symbols get their full history on the first run; older rows are thinned to one per week like NSE's.
+* **1-day charts:** the export also writes 5-minute closes of each stock's latest session (`data/intraday/`),
+  most important first (indexes, U.S., then NSE by traded value) within `INTRADAY_MINUTES`.
+* Set `US_DATA_SOURCE=alpha_vantage` (with `ALPHA_VANTAGE_API_KEY`) to use Alpha Vantage instead.
+
+### U.S. — Alpha Vantage `TIME_SERIES_DAILY` (optional)
 * Requests are spaced at least `ALPHA_VANTAGE_MIN_INTERVAL_SECONDS` apart. The per-day request budget is tracked on disk, and remaining symbols are skipped with a logged error once it runs out.
 * If the per-minute rate limit is hit, the pipeline waits 60 s and retries once. Transient HTTP errors are retried with exponential backoff.
 * Responses are cached per (symbol, output size, U.S. trading date).
@@ -273,10 +285,10 @@ static app closes any open position in a retired stock at its last price. With
 `NSE_AUTO_DISCOVER=true` (on in the GitHub workflow), every NSE equity in the EQ series that trades at or above
 `NSE_AUTO_MIN_PRICE` (₹100) is added automatically from the bhavcopy, with a year of history. ETFs and funds are skipped.
 
-**Simulated prices.** International indexes, and in the GitHub edition all U.S. stocks, use the deterministic
+**Practice (simulated) prices.** Only symbols without real data use the deterministic
 simulator in `app/ingestion/demo.py`. It runs a mean-reverting random walk anchored to each stock's
 `reference_price`, scaled by its `sim_volatility`, with roughly yearly 8–15% crash days and occasional jumps.
-These prices are labelled "Simulated" everywhere in the app. Index membership changes over time, so review the list periodically. For example, the Tata Motors
+These prices are labelled "Practice price" everywhere in the app. Index membership changes over time, so review the list periodically. For example, the Tata Motors
 demerger produced `TMPV` and `TMCV`, and Zomato is now `ETERNAL`.
 
 ---
@@ -380,4 +392,4 @@ Coverage by test file:
 * Run exactly **one** scheduler instance. Jobs use `max_instances=1` and `coalesce=True`.
 * NSE may throttle or block datacenter IPs. If bhavcopy downloads fail, the per-symbol errors appear in
   the ingestion log and the last close stays in place. Re-run once access is restored; the job is idempotent.
-* Market data is subject to each provider's terms of use. Review NSE's and Alpha Vantage's terms before deploying publicly.
+* Market data is subject to each provider's terms of use. Review NSE's, Yahoo's and Alpha Vantage's terms before deploying publicly.

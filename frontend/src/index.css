@@ -3,15 +3,30 @@
 @tailwind utilities;
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-5; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .card { @apply rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm sm:p-5; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-500; }
   .btn-secondary { @apply btn border border-slate-300 bg-surface text-slate-700 hover:bg-slate-50; }
   .btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
   .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
-  .input { @apply w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100; }
+  .input { @apply w-full rounded-xl border border-slate-300 bg-surface px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100; }
   .label { @apply mb-1 block text-sm font-medium text-slate-700; }
   .th { @apply whitespace-nowrap px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .td { @apply whitespace-nowrap px-3 py-2.5 text-sm; }
   .pill { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
 }
+
+@layer base {
+  h1, h2, h3 { @apply font-extrabold tracking-tight; }
+}
+
+/* Celebration confetti (SellDialog). */
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0), 105vh, 0) rotate(720deg); opacity: 0.9; }
+}
+.confetti-piece { position: fixed; top: 0; width: 10px; height: 14px; border-radius: 2px; z-index: 60; pointer-events: none;
+  animation: confetti-fall var(--dur, 2.6s) cubic-bezier(.2,.6,.4,1) var(--delay, 0s) forwards; }
+@media (prefers-reduced-motion: reduce) { .confetti-piece { display: none; } }
+@keyframes pop-in { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.pop-in { animation: pop-in .45s ease-out both; }

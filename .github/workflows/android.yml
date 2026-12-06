@@ -1,4 +1,4 @@
-# Builds the StockSim Android app (Capacitor) on every change to the frontend.
+# Builds the StockSprout Android app (Capacitor) on every change to the frontend.
 #
 # - Debug APK: always built and attached to the "android-latest" GitHub Release,
 #   so it can be downloaded and installed on a phone straight from GitHub.
@@ -54,7 +54,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/StockSim-${ANDROID_VERSION_NAME}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/StockSprout-${ANDROID_VERSION_NAME}-debug.apk"
 
       - name: Build signed release bundle for Google Play
         if: env.HAS_KEYSTORE == 'true'
@@ -67,15 +67,15 @@ jobs:
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
           ./gradlew bundleRelease --no-daemon --stacktrace
-          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/StockSim-${ANDROID_VERSION_NAME}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/StockSprout-${ANDROID_VERSION_NAME}.aab"
           rm -f "$RUNNER_TEMP/upload.jks"
 
       - uses: actions/upload-artifact@v4
         with:
           name: stocksim-android-${{ env.ANDROID_VERSION_NAME }}
           path: |
-            ${{ runner.temp }}/StockSim-*.apk
-            ${{ runner.temp }}/StockSim-*.aab
+            ${{ runner.temp }}/StockSprout-*.apk
+            ${{ runner.temp }}/StockSprout-*.aab
           if-no-files-found: error
 
       - name: Publish to the "android-latest" release
@@ -83,9 +83,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
-          files=("$RUNNER_TEMP"/StockSim-*.apk)
-          [ "$HAS_KEYSTORE" = "true" ] && files+=("$RUNNER_TEMP"/StockSim-*.aab)
+          files=("$RUNNER_TEMP"/StockSprout-*.apk)
+          [ "$HAS_KEYSTORE" = "true" ] && files+=("$RUNNER_TEMP"/StockSprout-*.aab)
           gh release create android-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease \
-            --title "StockSim Android ${ANDROID_VERSION_NAME}" \
+            --title "StockSprout Android ${ANDROID_VERSION_NAME}" \
             --notes "Latest Android build from ${GITHUB_SHA::7}. Install the .apk on your phone to try the app (allow installing from your browser when Android asks). The .aab file, when present, is the signed bundle to upload to Google Play."
           echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/tag/android-latest" >> "$GITHUB_STEP_SUMMARY"

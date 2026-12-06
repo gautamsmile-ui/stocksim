@@ -17,6 +17,7 @@ export interface Stock {
   source?: string | null; // static edition only: data source of the latest price
   derived_from?: string; // static edition: index estimated from another index (SENSEX from NIFTY 50)
   first_date?: string | null; // static edition: first day of available history
+  intraday?: boolean; // static edition: a 1-day (5-minute) chart is available
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number; pages: number }
 export interface PricePoint { trade_date: string; open: Dec; high: Dec; low: Dec; close: Dec; volume: number }

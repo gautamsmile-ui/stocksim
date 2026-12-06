@@ -3,6 +3,7 @@ import Layout from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useAuth } from "./lib/auth";
 import Dashboard from "./pages/Dashboard";
+import Learn from "./pages/Learn";
 import Login from "./pages/Login";
 import Markets from "./pages/Markets";
 import Portfolio from "./pages/Portfolio";
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="markets" element={<Markets />} />
         <Route path="stocks/:exchange/:symbol" element={<StockDetail />} />
         <Route path="portfolio" element={<Portfolio />} />
+        <Route path="learn" element={<Learn />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

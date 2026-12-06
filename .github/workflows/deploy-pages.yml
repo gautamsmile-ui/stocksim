@@ -38,8 +38,9 @@ jobs:
       MARKET_DATA_MODE: live
       ALLOW_DEMO_FALLBACK: "true"
       HTTP_MAX_RETRIES: "2"
-      # Only India is fetched from a real source; U.S. and private companies are simulated.
-      INGEST_MARKETS: IN
+      # India from NSE; U.S. stocks and world indexes from Yahoo Finance (anything that fails stays simulated).
+      INGEST_MARKETS: IN,US
+      INTRADAY_MINUTES: "8"
       NSE_AUTO_DISCOVER: "true"
       NSE_AUTO_MIN_PRICE: "100"
       DEEP_BACKFILL_MINUTES: "35"

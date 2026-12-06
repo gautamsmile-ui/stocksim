@@ -6,15 +6,16 @@ import { date, dateTime, percent, points, tone } from "../lib/format";
 import { ErrorBox } from "../components/ui";
 import { STATIC_MODE } from "../lib/http";
 import { ThemePicker } from "../lib/theme";
+import { APP_NAME } from "../lib/brand";
 
 function DataStatusPanel() {
   const status = useQuery({ queryKey: ["market-status"], queryFn: api.marketStatus });
   if (!status.data) return null;
   return (
     <div className="card space-y-3">
-      <h2 className="font-semibold">Market data</h2>
+      <h2 className="text-lg">Where prices come from</h2>
       <p className="text-sm text-slate-500">
-        End-of-day prices are refreshed automatically every trading day. Last refresh: {dateTime(status.data.generated_at)}.
+        Real prices are fetched automatically after each trading day. Last update: {dateTime(status.data.generated_at)}.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {status.data.markets.map((m) => (
@@ -23,7 +24,7 @@ function DataStatusPanel() {
             <div className="font-medium">Latest close: {date(m.latest_trade_date)}</div>
             <div className="text-xs text-slate-500">
               {m.active_stocks} {m.market === "INDEX" ? "indexes" : "stocks"}
-              {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks} with simulated prices` : " · real end-of-day prices"}
+              {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks} with practice prices` : " · real prices"}
             </div>
           </div>
         ))}
@@ -127,39 +128,39 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-2xl">Settings ⚙️</h1>
 
       <div className="card">
-        <h2 className="mb-3 font-semibold">Account</h2>
+        <h2 className="mb-3 text-lg">Your profile</h2>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-slate-500">Display name</dt><dd className="font-medium">{user?.display_name}</dd></div>
-          <div><dt className="text-slate-500">Email</dt><dd className="font-medium">{user?.email}</dd></div>
-          <div><dt className="text-slate-500">Member since</dt><dd className="font-medium">{date(user?.created_at)}</dd></div>
+          <div><dt className="text-slate-500">Name</dt><dd className="font-bold">{user?.display_name}</dd></div>
+          <div><dt className="text-slate-500">{STATIC_MODE ? "Nickname (to log in)" : "Email"}</dt><dd className="font-bold">{user?.email}</dd></div>
+          <div><dt className="text-slate-500">Playing since</dt><dd className="font-bold">{date(user?.created_at)}</dd></div>
         </dl>
-        {STATIC_MODE && <p className="mt-3 text-xs text-slate-500">This profile is stored in this browser only. Clearing your browser data removes it.</p>}
+        {STATIC_MODE && <p className="mt-3 text-xs text-slate-500">This profile is saved only on this device. Clearing the app or browser data removes it.</p>}
         <button className="btn-secondary mt-4" onClick={logout}>Log out</button>
       </div>
 
       <div className="card">
-        <h2 className="mb-1 font-semibold">Appearance</h2>
-        <p className="mb-3 text-sm text-slate-500">Automatic follows your device's light or dark setting.</p>
+        <h2 className="mb-1 text-lg">Light or dark?</h2>
+        <p className="mb-3 text-sm text-slate-500">Automatic follows your device's setting.</p>
         <ThemePicker />
       </div>
 
       <div className="card border-rose-200">
-        <h2 className="font-semibold text-rose-700">Reset portfolio</h2>
+        <h2 className="text-lg text-rose-700">Start over</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Starts a fresh portfolio with 100,000 virtual points. Your current holdings are closed out of view and the old portfolio is archived — its transaction history is kept, never deleted.
+          Begin a brand-new game with 100,000 coins. Your current game is saved in the list below, so you can compare how you did.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className="input w-56" placeholder='Type "RESET" to confirm' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
-          <button className="btn-danger" disabled={confirmText !== "RESET" || reset.isPending} onClick={() => reset.mutate()}>Reset portfolio</button>
+          <input className="input w-56" placeholder='Type "RESET" to be sure' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+          <button className="btn-danger" disabled={confirmText !== "RESET" || reset.isPending} onClick={() => reset.mutate()}>Start over</button>
         </div>
-        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">Portfolio reset. You have 100,000 virtual points again.</p>}
+        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">New game started. You have 100,000 coins again! 🌱</p>}
         {reset.error && <div className="mt-2"><ErrorBox error={reset.error} /></div>}
         {archived.data && archived.data.length > 0 && (
           <div className="mt-4">
-            <h3 className="mb-2 text-sm font-semibold">Archived portfolios</h3>
+            <h3 className="mb-2 text-sm font-bold">Your earlier games</h3>
             <ul className="divide-y divide-slate-100 text-sm">
               {archived.data.map((a) => (
                 <li key={a.portfolio_id} className="flex justify-between py-1.5">
@@ -172,11 +173,21 @@ export default function Settings() {
         )}
       </div>
 
+      <div className="card">
+        <h2 className="mb-1 text-lg">For parents and teachers 👨‍👩‍👧</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+          <li>{APP_NAME} is a practice game: all coins are pretend. There are no payments, no ads and no real trading.</li>
+          <li>Prices are real end-of-day prices from Indian and U.S. markets (a few are marked "practice prices").</li>
+          <li>{STATIC_MODE ? "The profile (a nickname and password) is stored only on this device and is never sent anywhere." : "Profiles are stored on this server."}</li>
+          <li>Good conversation starters: Why did you pick this company? What made its price change? Would you keep it for 5 years?</li>
+        </ul>
+      </div>
+
       {STATIC_MODE ? <DataStatusPanel /> : user?.is_admin && <AdminPanel />}
 
       <p className="text-center text-xs text-slate-500">
         <a className="hover:underline" href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
-        {" · "}Virtual points only. Not investment advice.
+        {" · "}{APP_NAME} uses pretend coins only. It's for learning, not investment advice.
       </p>
     </div>
   );

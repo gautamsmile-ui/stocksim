@@ -129,7 +129,7 @@ export default function HeaderSearch({ className = "" }: { className?: string })
               className="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-brand-700 hover:bg-slate-50"
               onClick={() => { navigate(`/markets?q=${encodeURIComponent(text.trim())}`); setOpen(false); }}
             >
-              See all {data.total} results in Markets →
+              See all {data.total} results →
             </button>
           )}
         </div>

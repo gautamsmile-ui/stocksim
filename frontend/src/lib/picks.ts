@@ -1,0 +1,21 @@
+/** Well-known brands, so kids can start with companies they recognise. */
+export const PICKS: { exchange: string; symbol: string; label: string; emoji: string }[] = [
+  { exchange: "NASDAQ", symbol: "AAPL", label: "iPhone & iPad", emoji: "📱" },
+  { exchange: "NYSE", symbol: "NKE", label: "Nike sneakers", emoji: "👟" },
+  { exchange: "NYSE", symbol: "DIS", label: "Disney & Marvel", emoji: "🏰" },
+  { exchange: "NASDAQ", symbol: "NFLX", label: "Netflix shows", emoji: "🎬" },
+  { exchange: "NYSE", symbol: "RBLX", label: "Roblox games", emoji: "🎮" },
+  { exchange: "NYSE", symbol: "MCD", label: "McDonald's", emoji: "🍟" },
+  { exchange: "NASDAQ", symbol: "MAT", label: "Barbie & Hot Wheels", emoji: "🚗" },
+  { exchange: "NASDAQ", symbol: "HAS", label: "Monopoly & Nerf", emoji: "🎲" },
+  { exchange: "NYSE", symbol: "SONY", label: "PlayStation", emoji: "🕹️" },
+  { exchange: "NASDAQ", symbol: "GOOGL", label: "Google & YouTube", emoji: "▶️" },
+  { exchange: "NSE", symbol: "NESTLEIND", label: "Maggi noodles", emoji: "🍜" },
+  { exchange: "NSE", symbol: "BRITANNIA", label: "Good Day biscuits", emoji: "🍪" },
+  { exchange: "NSE", symbol: "JUBLFOOD", label: "Domino's pizza (India)", emoji: "🍕" },
+  { exchange: "NSE", symbol: "ETERNAL", label: "Zomato & Blinkit", emoji: "🛵" },
+  { exchange: "NSE", symbol: "PVRINOX", label: "Movie theatres", emoji: "🍿" },
+  { exchange: "NSE", symbol: "NAZARA", label: "Mobile games", emoji: "👾" },
+  { exchange: "NSE", symbol: "INDIGO", label: "IndiGo airline", emoji: "✈️" },
+  { exchange: "NSE", symbol: "TCS", label: "Computer services", emoji: "💻" },
+];

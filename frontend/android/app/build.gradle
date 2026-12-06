@@ -4,7 +4,7 @@ android {
     namespace = "io.github.gautamsmileui.stocksim"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.gautamsmileui.stocksim"
+        applicationId "io.github.gautamsmileui.stocksprout"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes the run number so every uploaded build has a higher versionCode.
