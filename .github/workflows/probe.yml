@@ -1,0 +1,27 @@
+name: Probe US data sources
+on:
+  push:
+    branches: [probe-us-data]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe
+        run: |
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          for u in \
+            "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5d&interval=1d&events=split" \
+            "https://query2.finance.yahoo.com/v8/finance/chart/AAPL?range=max&interval=1d&events=split" \
+            "https://query1.finance.yahoo.com/v8/finance/chart/TCS.NS?range=1d&interval=5m" \
+            "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=5d&interval=1d" \
+            "https://stooq.com/q/d/l/?s=aapl.us&i=d" \
+            "https://api.nasdaq.com/api/quote/AAPL/historical?assetclass=stocks&fromdate=2025-01-01&limit=10" ; do
+            code=$(curl -s -o out.txt -w "%{http_code}" -m 30 -A "$UA" "$u"); echo "== $code $(wc -c < out.txt) bytes $u"; head -c 400 out.txt; echo
+          done
+          # burst test: 60 tickers quickly
+          ok=0; bad=0
+          for t in MSFT NVDA GOOGL AMZN META TSLA BRK-B JPM V MA UNH XOM JNJ PG HD COST ABBV MRK PEP KO AVGO LLY WMT BAC CVX ORCL ADBE CRM NFLX AMD INTC CSCO TMO ABT DHR MCD NKE DIS WFC TXN QCOM HON IBM CAT GE BA SBUX AMGN GILD MDT LOW UPS UNP RTX SPGI BLK GS MS PLD; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -m 20 -A "$UA" "https://query1.finance.yahoo.com/v8/finance/chart/$t?range=1mo&interval=1d")
+            [ "$code" = 200 ] && ok=$((ok+1)) || { bad=$((bad+1)); echo "$t $code"; }
+          done
+          echo "burst ok=$ok bad=$bad"
