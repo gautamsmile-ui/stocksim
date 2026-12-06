@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -128,7 +129,7 @@ export default function Settings() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl">Settings ⚙️</h1>
+      <h1 className="text-2xl">Settings</h1>
 
       <div className="card">
         <h2 className="mb-3 text-lg">Your profile</h2>
@@ -150,13 +151,13 @@ export default function Settings() {
       <div className="card border-rose-200">
         <h2 className="text-lg text-rose-700">Start over</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Begin a brand-new game with 100,000 coins. Your current game is saved in the list below, so you can compare how you did.
+          Begin a new game with a balance of 100,000. Your current game is saved in the list below, so you can compare how you did.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input className="input w-56" placeholder='Type "RESET" to be sure' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
           <button className="btn-danger" disabled={confirmText !== "RESET" || reset.isPending} onClick={() => reset.mutate()}>Start over</button>
         </div>
-        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">New game started. You have 100,000 coins again! 🌱</p>}
+        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">New game started. Your balance is 100,000 again.</p>}
         {reset.error && <div className="mt-2"><ErrorBox error={reset.error} /></div>}
         {archived.data && archived.data.length > 0 && (
           <div className="mt-4">
@@ -165,7 +166,7 @@ export default function Settings() {
               {archived.data.map((a) => (
                 <li key={a.portfolio_id} className="flex justify-between py-1.5">
                   <span>Started {date(a.created_at)}</span>
-                  <span className="tabular-nums">{points(a.total_value_points)} pts <span className={tone(a.total_return_percent)}>({percent(a.total_return_percent)})</span></span>
+                  <span className="tabular-nums">{points(a.total_value_points)} <span className={tone(a.total_return_percent)}>({percent(a.total_return_percent)})</span></span>
                 </li>
               ))}
             </ul>
@@ -174,12 +175,11 @@ export default function Settings() {
       </div>
 
       <div className="card">
-        <h2 className="mb-1 text-lg">For parents and teachers 👨‍👩‍👧</h2>
+        <h2 className="mb-1 text-lg">For parents and teachers</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-          <li>{APP_NAME} is a practice game: all coins are pretend. There are no payments, no ads and no real trading.</li>
+          <li>{APP_NAME} is a simulator with a virtual balance. There is no real money, no payments, no ads and no real trading.</li>
           <li>Prices are real end-of-day prices from Indian and U.S. markets (a few are marked "practice prices").</li>
           <li>{STATIC_MODE ? "The profile (a nickname and password) is stored only on this device and is never sent anywhere." : "Profiles are stored on this server."}</li>
-          <li>Good conversation starters: Why did you pick this company? What made its price change? Would you keep it for 5 years?</li>
         </ul>
       </div>
 
@@ -187,7 +187,7 @@ export default function Settings() {
 
       <p className="text-center text-xs text-slate-500">
         <a className="hover:underline" href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
-        {" · "}{APP_NAME} uses pretend coins only. It's for learning, not investment advice.
+        {" · "}<Link className="hover:underline" to="/disclaimer">Disclaimer</Link>
       </p>
     </div>
   );

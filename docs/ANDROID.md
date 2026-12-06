@@ -69,23 +69,21 @@ The Android package name is `io.github.gautamsmileui.stocksprout`; it can never 
 ### Store listing text
 
 **Short description (80 chars max):**
-> Learn investing with pretend coins and real stock prices. Made for kids!
+> A stock market simulator for kids: virtual balance, real prices, no real money.
 
 **Full description:**
-> StockSprout is an investing game for kids. Start with 100,000 pretend coins and grow your own money garden by
-> buying shares of companies you know: Apple, Nike, Disney, Roblox, Maggi-maker Nestlé India, TCS and 2,000 more.
+> StockSprout is a stock market simulator for kids. Start with a virtual balance of 100,000 and buy shares of
+> companies you know: Apple, Nike, Disney, Roblox, Nestlé India, TCS and 2,000 more.
 >
 > • Real prices from India and the U.S., updated every trading day, plus indexes like NIFTY 50, SENSEX and S&P 500
 > • See how prices moved in the last day, week, year or all the way back to 2000
-> • Sell for a profit and celebrate! The app shows exactly how much you made and why
-> • Short lessons with quizzes: what a stock is, profit and loss, diversification, indexes and more
-> • Companies kids recognise, explained in simple words
+> • Sell for a profit and see how much you made
+> • Quick picks of companies kids recognise
 > • No ads, no payments, no chat. Profiles are just a nickname, saved on the device
 > • Light and dark mode
 >
-> For parents and teachers: StockSprout uses pretend coins only. There is no real money, no brokerage account and
-> nothing to buy. It's a safe way for children to learn how investing works and to talk about money together.
-> Nothing in the app is investment advice.
+> For parents and teachers: StockSprout is a simulation with a virtual balance. There is no real money, no brokerage
+> account and nothing to buy. Nothing in the app is investment advice; see the Disclaimer page in the app.
 
 ## Building locally (optional)
 

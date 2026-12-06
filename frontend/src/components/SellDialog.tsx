@@ -3,63 +3,46 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type { Holding, OrderResult } from "../lib/types";
 import { date, percent, points, qty, signedPoints, tone } from "../lib/format";
-import { Coin } from "../lib/brand";
 import Confetti from "./Confetti";
 
 const floorTo = (n: number, dp: number) => (Math.floor(n * 10 ** dp) / 10 ** dp).toFixed(dp).replace(/\.?0+$/, "");
 
-/** After the sale: a celebration for a profit, a gentle explanation for a loss. */
-function SaleReceipt({ result, holding, avg, onClose }: { result: OrderResult; holding: Holding; avg: number; onClose: () => void }) {
+/** After the sale: a celebration for a profit, a plain summary otherwise. */
+function SaleReceipt({ result, holding, onClose }: { result: OrderResult; holding: Holding; onClose: () => void }) {
   const t = result.transaction;
   const sold = Number(t.quantity);
-  const price = Number(t.price_points_per_share);
   const got = Number(t.total_points);
   const profit = Number(t.realized_pnl_points ?? 0);
   const after = Number(result.portfolio.available_points);
-  const perShare = price - avg;
   const kind = profit >= 0.005 ? "win" : profit <= -0.005 ? "loss" : "even";
   return (
     <div className="space-y-4 text-center">
       {kind === "win" && <Confetti />}
-      <div className="pop-in text-6xl" aria-hidden>{kind === "win" ? "🎉" : kind === "loss" ? "🌧️" : "👍"}</div>
+      <div className={`pop-in mx-auto flex h-16 w-16 items-center justify-center rounded-full ${kind === "win" ? "bg-emerald-100 text-emerald-600" : "bg-slate-100 text-slate-500"}`}>
+        <svg className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+          {kind === "win" ? <path d="M4 17l6-6 4 4 7-8M15 7h6v6" /> : <path d="M5 12l5 5L20 7" />}
+        </svg>
+      </div>
       <div>
-        <h2 id="sell-title" className="text-2xl">
-          {kind === "win" ? "Congratulations!" : kind === "loss" ? "Sold — that's okay!" : "Sold!"}
-        </h2>
-        {kind === "win" && (
-          <p className="mt-1 text-lg font-extrabold text-emerald-600">You made <Coin /> {points(profit)} coins profit!</p>
-        )}
-        {kind === "loss" && (
-          <p className="mt-1 font-bold text-rose-600">This time you lost {points(-profit)} coins.</p>
-        )}
-      </div>
-      <div className="rounded-2xl bg-slate-50 p-4 text-left text-sm">
-        <p>
-          You sold <b>{qty(sold)} {holding.symbol}</b> share{sold === 1 ? "" : "s"} at <b>{points(price)}</b> each
-          (the {date(t.data_date)} price).
+        <h2 id="sell-title" className="text-2xl">{kind === "win" ? "Congratulations!" : "Sale complete"}</h2>
+        {kind === "win" && <p className="mt-1 text-lg font-extrabold text-emerald-600">You made a profit of {points(profit)}</p>}
+        {kind === "loss" && <p className="mt-1 font-bold text-rose-600">Loss on this sale: {points(-profit)}</p>}
+        <p className="mt-1 text-sm text-slate-500">
+          Sold {qty(sold)} {holding.symbol} share{sold === 1 ? "" : "s"} at {points(t.price_points_per_share)} ({date(t.data_date)} price)
         </p>
-        {kind !== "even" && (
-          <p className="mt-2">
-            You had paid <b>{points(avg)}</b> per share, so each share was worth{" "}
-            <b className={tone(perShare)}>{points(Math.abs(perShare))} {perShare >= 0 ? "more" : "less"}</b>.{" "}
-            {points(Math.abs(perShare))} × {qty(sold)} share{sold === 1 ? "" : "s"} ={" "}
-            <b className={tone(profit)}>{signedPoints(profit)} coins</b>.
-          </p>
-        )}
-        {kind === "loss" && <p className="mt-2 text-slate-600">Every investor has days like this. What do you think made the price fall? 🤔</p>}
       </div>
-      <dl className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-sm">
-        <div className="flex justify-between"><dt className="text-slate-500">Coins you got back</dt><dd className="font-extrabold tabular-nums text-emerald-600">+{points(got)}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-500">Your coins before</dt><dd className="tabular-nums">{points(after - got)}</dd></div>
-        <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="font-bold">Your coins now</dt><dd className="font-extrabold tabular-nums"><Coin /> {points(after)}</dd></div>
+      <dl className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-left text-sm">
+        <div className="flex justify-between"><dt className="text-slate-500">Amount received</dt><dd className="font-extrabold tabular-nums text-emerald-600">+{points(got)}</dd></div>
+        <div className="flex justify-between"><dt className="text-slate-500">Balance before</dt><dd className="tabular-nums">{points(after - got)}</dd></div>
+        <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="font-bold">Balance now</dt><dd className="font-extrabold tabular-nums">{points(after)}</dd></div>
       </dl>
-      <button className="btn-primary w-full py-2.5 text-base" onClick={onClose}>{kind === "win" ? "Awesome! 🙌" : "Got it"}</button>
+      <button className="btn-primary w-full py-2.5 text-base" onClick={onClose}>Done</button>
     </div>
   );
 }
 
 /**
- * Sell part or all of a holding. Shows exactly how many coins come back to the
+ * Sell part or all of a holding. Shows exactly how much comes back to the
  * balance before confirming, then a receipt (with a celebration for a profit).
  */
 export default function SellDialog({ holding, available, onClose }: { holding: Holding; available: string; onClose: () => void }) {
@@ -104,7 +87,8 @@ export default function SellDialog({ holding, available, onClose }: { holding: H
         onClick={(e) => e.stopPropagation()}
       >
         {result ? (
-          <SaleReceipt result={result} holding={holding} avg={avg} onClose={onClose} />        ) : (
+          <SaleReceipt result={result} holding={holding} onClose={onClose} />
+        ) : (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -140,18 +124,18 @@ export default function SellDialog({ holding, available, onClose }: { holding: H
 
             <dl className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm">
               <div className="flex justify-between"><dt className="text-slate-500">Selling</dt><dd className="tabular-nums">{sellQty > 0 ? qty(sellQty) : "—"} shares</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Coins you get back</dt><dd className="text-base font-semibold tabular-nums text-emerald-600">{proceeds > 0 ? `+${points(proceeds)}` : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">You receive</dt><dd className="text-base font-semibold tabular-nums text-emerald-600">{proceeds > 0 ? `+${points(proceeds)}` : "—"}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">{pnl >= 0 ? "Your profit" : "Your loss"}</dt>
                 <dd className={`tabular-nums ${tone(pnl)}`}>{sellQty > 0 ? `${signedPoints(pnl)} (${percent(avg ? clean(((price - avg) / avg) * 100) : null)})` : "—"}</dd></div>
-              <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="text-slate-500">Your coins after</dt>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="text-slate-500">Balance after</dt>
                 <dd className="tabular-nums">{proceeds > 0 ? points(Number(available) + proceeds) : "—"}</dd></div>
             </dl>
 
             {sell.error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{(sell.error as Error).message}</div>}
             <button className="btn-danger w-full py-2.5" disabled={invalid || sell.isPending} onClick={() => sell.mutate()}>
-              {sell.isPending ? "Selling…" : proceeds > 0 ? `Sell for ${points(proceeds)} coins` : "Sell"}
+              {sell.isPending ? "Selling…" : proceeds > 0 ? `Sell for ${points(proceeds)}` : "Sell"}
             </button>
-            <p className="text-center text-xs text-slate-500">You sell at the latest daily price. Pretend coins only.</p>
+            <p className="text-center text-xs text-slate-500">Sold at the latest daily price. Simulation only, no real money.</p>
           </div>
         )}
       </div>

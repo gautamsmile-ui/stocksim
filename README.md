@@ -1,11 +1,12 @@
 # StockSprout — investing for kids
 
-A stock-market practice game for children. Kids start with **100,000 pretend coins** and invest in real
+A stock market simulator for children. Players start with a **virtual balance of 100,000** and invest in real
 **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies and **market indexes** (NIFTY 50, SENSEX, S&P 500, NASDAQ,
-KOSPI and more) at **real prices**, learn with short lessons and quizzes, and celebrate when they sell for a profit.
+KOSPI and more) at **real prices**, and see a congratulations screen when they sell for a profit.
+Amounts are shown as plain numbers, with no currency or unit, and the in-app Disclaimer page explains the rules.
 Runs on the web and as an **Android app** (see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.
 Prices are **end-of-day closes** (plus 5-minute prices for the latest day), refreshed every trading day. It's a
-game: there are no payments, no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
+simulation: there are no payments, no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 
 (The code, package and repository names still say `stocksim`, the project's original name.)
 
@@ -226,7 +227,7 @@ NSE's daily `ind_close_all_DDMMYYYY.csv`, matched by name including old names (`
 international indexes (KOSPI, KOSDAQ, NASDAQ Composite, NASDAQ-100, S&P 500, Dow, Russell 2000, Nikkei, Hang Seng,
 Shanghai, FTSE 100, DAX, CAC 40, Euro Stoxx 50, ASX 200, TSX, Bovespa) come from Yahoo Finance; their Yahoo
 ticker is the seed's `provider_symbol` (`^GSPC`, `^KS11`, `^BSESN`...). Indexes are tradable like an
-index fund: one unit costs the index level in coins.
+index fund: one unit costs the index level.
 
 ### U.S. stocks and world indexes — Yahoo Finance chart API (`app/ingestion/yahoo.py`)
 * `query1.finance.yahoo.com/v8/finance/chart/<ticker>`: daily OHLCV back to 2000, no API key. `BRK.B` → `BRK-B`.
@@ -295,7 +296,8 @@ demerger produced `TMPV` and `TMCV`, and Zomato is now `ETERNAL`.
 
 ## Trading and accounting rules
 
-* **Points vs. currency:** 1 point = 1 unit of the stock's trading currency (₹ for NSE, $ for U.S.).
+* **Balance vs. currency:** the virtual balance ("points" in the code and API) uses the same numbers as the
+  quoted prices, with no currency conversion, and the UI shows amounts without any unit.
   Returns therefore reflect stock performance only, not currency moves.
 * **Execution price** = the latest stored daily close. The trading date of that close is saved on the
   transaction as `data_date`, never the time the user clicked.

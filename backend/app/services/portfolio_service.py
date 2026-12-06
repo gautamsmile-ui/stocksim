@@ -115,7 +115,7 @@ def buy(
     total_cost = gross + commission
     if total_cost > portfolio.current_points:
         raise InsufficientFunds(
-            f"Insufficient points: order needs {total_cost} but only {portfolio.current_points} are available"
+            f"Not enough balance: this order needs {total_cost} but your balance is {portfolio.current_points}"
         )
 
     holding = db.execute(
@@ -177,7 +177,7 @@ def sell(
         quantity = ((q_points(amount_points) + commission) / price).quantize(QTY_Q, rounding=ROUND_DOWN)
         if quantity > holding.quantity:
             raise InsufficientShares(
-                f"Amount exceeds your position value ({q_points(holding.quantity * price)} points)"
+                f"Amount exceeds your position value ({q_points(holding.quantity * price)})"
             )
     assert quantity is not None
     quantity = quantity.quantize(QTY_Q, rounding=ROUND_DOWN)

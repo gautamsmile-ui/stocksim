@@ -18,7 +18,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="StockSim API",
         version="1.0.0",
-        description="Points-based stock investing simulator. Virtual points only - not real money.",
+        description="Stock market simulator with a virtual balance - not real money.",
     )
     app.add_middleware(
         CORSMiddleware,

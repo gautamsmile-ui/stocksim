@@ -3,7 +3,7 @@ const num = (v: string | number | null | undefined) => (v === null || v === unde
 export function points(v: string | number | null | undefined, digits = 2): string {
   const n = num(v);
   if (Number.isNaN(n)) return "—";
-  return n.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function signedPoints(v: string | number | null | undefined, digits = 2): string {
@@ -42,4 +42,3 @@ export function dateTime(v: string | null | undefined): string {
 }
 
 export const stockPath = (exchange: string, symbol: string) => `/stocks/${exchange}/${encodeURIComponent(symbol)}`;
-export const currencySymbol = (c: string) => (c === "INR" ? "₹" : c === "USD" ? "$" : c);

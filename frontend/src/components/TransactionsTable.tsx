@@ -4,15 +4,15 @@ import { date, dateTime, points, qty, signedPoints, stockPath, tone } from "../l
 import { Empty } from "./ui";
 
 export default function TransactionsTable({ items, compact = false }: { items: Transaction[]; compact?: boolean }) {
-  if (!items.length) return <Empty>Nothing here yet. Explore stocks and make your first investment! 🌱</Empty>;
+  if (!items.length) return <Empty>No trades yet.</Empty>;
   return (
     <div className="-mx-4 overflow-x-auto sm:mx-0">
       <table className="min-w-full divide-y divide-slate-100">
         <thead>
           <tr>
             <th className="th">Date</th><th className="th">Stock</th><th className="th">What</th>
-            <th className="th text-right">Shares</th><th className="th text-right">Price</th><th className="th text-right">Coins</th>
-            {!compact && <><th className="th text-right">Profit / loss</th><th className="th text-right">Coins left after</th><th className="th">Price date</th></>}
+            <th className="th text-right">Shares</th><th className="th text-right">Price</th><th className="th text-right">Amount</th>
+            {!compact && <><th className="th text-right">Profit / loss</th><th className="th text-right">Balance after</th><th className="th">Price date</th></>}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">

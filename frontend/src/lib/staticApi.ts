@@ -294,7 +294,7 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
   if (qty <= 0n) throw new ApiError(400, "Amount is too small to buy any quantity at the current price");
   const total = mulQ4(qty, price) + COMMISSION;
   const cash = parse(p.current);
-  if (total > cash) throw new ApiError(422, `Insufficient points: order needs ${fmt(total, 4)} but only ${fmt(cash, 4)} are available`);
+  if (total > cash) throw new ApiError(422, `Not enough balance: this order needs ${fmt(total, 4)} but your balance is ${fmt(cash, 4)}`);
 
   const key = keyOf(s);
   let h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
@@ -329,7 +329,7 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
   if (body.sell_all) qty = owned;
   else if (body.amount_points !== undefined) {
     qty = ((q4(parse(body.amount_points)) + COMMISSION) * S) / price;
-    if (qty > owned) throw new ApiError(422, `Amount exceeds your position value (${fmt(mulQ4(owned, price), 4)} points)`);
+    if (qty > owned) throw new ApiError(422, `Amount exceeds your position value (${fmt(mulQ4(owned, price), 4)})`);
   } else {
     if (decimals(body.quantity!) > 8) throw new ApiError(422, "quantity: at most 8 decimal places");
     qty = parse(body.quantity!);

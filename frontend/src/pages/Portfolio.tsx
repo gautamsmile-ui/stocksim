@@ -28,23 +28,23 @@ export default function Portfolio() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl">My stocks 📈</h1>
-        <p className="text-slate-500">Everything you own, valued at the latest daily price. Tap <b>Sell</b> to turn shares back into coins (and collect your profit!).</p>
+        <h1 className="text-2xl">My stocks</h1>
+        <p className="text-slate-500">Everything you own, valued at the latest daily price. Selling adds the amount back to your balance.</p>
       </div>
       {selling && <SellDialog holding={selling} available={p.available_points} onClose={() => setSelling(null)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="All your coins" value={points(p.total_value_points, 0)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} since you started</span>} />
-        <StatCard label="Coins to spend" value={points(p.available_points, 0)} />
-        <StatCard label="Stocks are worth" value={points(p.holdings_value_points, 0)} sub={`you paid ${points(p.invested_points, 0)}`} />
-        <StatCard label="Profit if you sold" value={<span className={tone(p.unrealized_pnl_points)}>{signedPoints(p.unrealized_pnl_points, 0)}</span>} />
-        <StatCard label="Profit collected" value={<span className={tone(p.realized_pnl_points)}>{signedPoints(p.realized_pnl_points, 0)}</span>} />
+        <StatCard label="Total value" value={points(p.total_value_points, 0)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} since you started</span>} />
+        <StatCard label="Balance" value={points(p.available_points, 0)} />
+        <StatCard label="In stocks" value={points(p.holdings_value_points, 0)} sub={`you paid ${points(p.invested_points, 0)}`} />
+        <StatCard label="Profit if sold today" value={<span className={tone(p.unrealized_pnl_points)}>{signedPoints(p.unrealized_pnl_points, 0)}</span>} />
+        <StatCard label="Profit from sales" value={<span className={tone(p.realized_pnl_points)}>{signedPoints(p.realized_pnl_points, 0)}</span>} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card min-w-0 lg:col-span-2">
           <h2 className="mb-3 text-lg">Your shares</h2>
-          {!p.holdings.length ? <Empty>You don't own any shares yet. <Link to="/markets" className="font-bold text-brand-700 hover:underline">Explore stocks</Link> and plant your first seed! 🌱</Empty> : (
+          {!p.holdings.length ? <Empty>You don't own any shares yet. <Link to="/markets" className="font-bold text-brand-700 hover:underline">Explore stocks</Link> to buy your first one.</Empty> : (
             <div className="-mx-4 overflow-x-auto sm:mx-0">
               <table className="min-w-full divide-y divide-slate-100">
                 <thead>
@@ -82,8 +82,8 @@ export default function Portfolio() {
           )}
         </div>
         <div className="card">
-          <h2 className="mb-3 text-lg">Your basket 🧺</h2>
-          {alloc.length ? <AllocationChart items={alloc} /> : <Empty>Your basket is empty.</Empty>}
+          <h2 className="mb-3 text-lg">Allocation</h2>
+          {alloc.length ? <AllocationChart items={alloc} /> : <Empty>Nothing to show yet.</Empty>}
         </div>
       </div>
 

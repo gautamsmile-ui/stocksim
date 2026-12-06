@@ -63,5 +63,5 @@ export function Pagination({ page, pages, onChange }: { page: number; pages: num
 }
 
 export function SimBadge() {
-  return <span className="pill bg-amber-100 text-amber-800">Pretend coins · not real money</span>;
+  return <span className="pill bg-amber-100 text-amber-800">Simulation · not real money</span>;
 }

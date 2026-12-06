@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { currencySymbol, date, percent, points, qty, signedPoints, tone } from "../lib/format";
+import { date, percent, points, qty, signedPoints, tone } from "../lib/format";
 import { Change, Empty, ErrorBox, ExchangeBadge, Spinner } from "../components/ui";
 import PriceChart from "../components/PriceChart";
 import TradePanel from "../components/TradePanel";
@@ -57,20 +57,19 @@ export default function StockDetail() {
           <p className="font-semibold text-slate-600">{s.company_name}</p>
           {s.exchange === "INDEX" && (
             <p className="mt-1 max-w-xl rounded-xl bg-teal-50 px-3 py-1.5 text-xs text-teal-800">
-              📊 This is an index: a scoreboard for a whole group of companies. Investing in it is like buying a little bit of all of
-              them at once. One unit costs the index level in coins.
+              This is an index, which tracks a group of companies. One unit costs the index level.
               {s.derived_from && ` This level is estimated from ${s.derived_from} (SENSEX has tracked it at about 3.3×), not BSE's official value.`}
               {s.source === "demo" && " Its level is a practice number, not real market data."}
             </p>
           )}
           <p className="text-xs text-slate-500">
-            {s.exchange === "INDEX" ? `${s.sector ?? "Index"} · Quoted in ${s.currency}` : <>{s.sector ?? "Business"} · 1 coin = 1 {s.currency === "INR" ? "rupee" : s.currency === "USD" ? "U.S. dollar" : s.currency} ({currencySymbol(s.currency)})</>}{s.isin ? ` · ISIN ${s.isin}` : ""}
+            {s.sector ?? (s.exchange === "INDEX" ? "Index" : "Stock")}{s.isin ? ` · ISIN ${s.isin}` : ""}
           </p>
         </div>
         <div className="text-right">
-          <div className="text-3xl font-extrabold tabular-nums">{points(s.quote.latest_close)} <span className="text-base font-semibold text-slate-500">coins</span></div>
+          <div className="text-3xl font-extrabold tabular-nums">{points(s.quote.latest_close)}</div>
           <Change points={s.quote.change_points} pct={s.quote.change_percent} className="text-sm" />
-          <div className="text-xs text-slate-500">Price on {date(s.quote.snapshot_date)} · the day before: {points(s.quote.previous_close)}</div>
+          <div className="text-xs text-slate-500">Price on {date(s.quote.snapshot_date)} · previous close {points(s.quote.previous_close)}</div>
         </div>
       </div>
 
@@ -93,7 +92,7 @@ export default function StockDetail() {
                 <div><dt className="text-slate-500">Lowest</dt><dd className="font-bold tabular-nums">{points(rangeLow)}</dd></div>
                 <div><dt className="text-slate-500">{range === "1D" ? "Change that day" : "Change in this time"}</dt><dd className={`font-bold tabular-nums ${tone(rangeReturn)}`}>{percent(rangeReturn)}</dd></div>
                 <div><dt className="text-slate-500">{intraday ? "Last price at" : range === "ALL" ? "Prices since" : "Shares traded (last day)"}</dt>
-                  <dd className="font-bold tabular-nums">{intraday ? last.trade_date.slice(11) : range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-IN")}</dd></div>
+                  <dd className="font-bold tabular-nums">{intraday ? last.trade_date.slice(11) : range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-US")}</dd></div>
               </dl>
             )}
             {history.data?.source && (
