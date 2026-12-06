@@ -16,7 +16,7 @@ jobs:
             "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=5d&interval=1d" \
             "https://stooq.com/q/d/l/?s=aapl.us&i=d" \
             "https://api.nasdaq.com/api/quote/AAPL/historical?assetclass=stocks&fromdate=2025-01-01&limit=10" ; do
-            code=$(curl -s -o out.txt -w "%{http_code}" -m 30 -A "$UA" "$u"); echo "== $code $(wc -c < out.txt) bytes $u"; head -c 400 out.txt; echo
+            code=$(curl -s -o out.txt -w "%{http_code}" -m 30 -A "$UA" "$u"); echo "::notice::$code $(wc -c < out.txt)B $u :: $(head -c 300 out.txt | tr -d '\n\r' | tr '%' 'p')"
           done
           # burst test: 60 tickers quickly
           ok=0; bad=0
@@ -24,4 +24,4 @@ jobs:
             code=$(curl -s -o /dev/null -w "%{http_code}" -m 20 -A "$UA" "https://query1.finance.yahoo.com/v8/finance/chart/$t?range=1mo&interval=1d")
             [ "$code" = 200 ] && ok=$((ok+1)) || { bad=$((bad+1)); echo "$t $code"; }
           done
-          echo "burst ok=$ok bad=$bad"
+          echo "::notice::burst ok=$ok bad=$bad"
