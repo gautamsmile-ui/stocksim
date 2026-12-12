@@ -1,0 +1,56 @@
+{
+ "generated_at": "2026-12-12T00:40:21.773135+00:00",
+ "data_mode": "live",
+ "sources": {
+  "nse_bhavcopy": 1714,
+  "yahoo": 341,
+  "nse_indices": 11
+ },
+ "markets": [
+  {
+   "market": "IN",
+   "latest_trade_date": "2026-12-11",
+   "stocks_with_data": 1714,
+   "active_stocks": 1714,
+   "demo_stocks": 0
+  },
+  {
+   "market": "US",
+   "latest_trade_date": "2026-12-11",
+   "stocks_with_data": 323,
+   "active_stocks": 323,
+   "demo_stocks": 0
+  },
+  {
+   "market": "INDEX",
+   "latest_trade_date": "2026-12-11",
+   "stocks_with_data": 29,
+   "active_stocks": 29,
+   "demo_stocks": 0
+  }
+ ],
+ "nse_discovery": {
+  "file_date": "2026-12-11",
+  "min_price": "100",
+  "eq_rows": 2790,
+  "eligible": 1687,
+  "added": 0,
+  "skipped_funds": 364,
+  "deactivated_funds": 0,
+  "instrument_types": {
+   "STK": 2790
+  }
+ },
+ "history": {
+  "frontier": "2000-01-03",
+  "days_checked": 0,
+  "files": 0,
+  "index_files": 0,
+  "rows": 0,
+  "done": true,
+  "stopped_by": "",
+  "errors": [],
+  "earliest_nse_date": "2000-01-03",
+  "corporate_actions": 881
+ }
+}
