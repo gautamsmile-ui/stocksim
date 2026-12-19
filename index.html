@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2315803d'/><path d='M5.5 24l6-6 4 3.5 6-6.9' fill='none' stroke='white' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'/><path d='M20.4 15.4c-1.2-5.4 1.6-9.3 7.2-10.2 1.2 5.4-1.6 9.3-7.2 10.2z' fill='white'/><path d='M21.3 14.2l4.3-6.2' stroke='%2315803d' stroke-linecap='round'/></svg>" />
+    <meta name="description" content="StockSprout: investing for kids. A stock market simulator with a virtual balance and real market prices. No real money." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>StockSprout – Investing for Kids</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a white flash in dark mode.
+      try {
+        var t = localStorage.getItem("stocksim.theme");
+        if (t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/stocksim/assets/index-Bp_4VVcZ.js"></script>
+    <link rel="modulepreload" crossorigin href="/stocksim/assets/vendor-SimU6Ajv.js">
+    <link rel="modulepreload" crossorigin href="/stocksim/assets/recharts-C_QEiEpO.js">
+    <link rel="stylesheet" crossorigin href="/stocksim/assets/index-I3XqV5rH.css">
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root"></div>
+  </body>
+</html>
