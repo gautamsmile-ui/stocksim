@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import HeaderSearch from "./HeaderSearch";
+import StaleBanner from "./StaleBanner";
 import { ThemeToggle } from "../lib/theme";
 import { APP_NAME, TAGLINE } from "../lib/brand";
 
@@ -25,6 +26,7 @@ export default function Layout() {
         Simulation only. You trade with a virtual balance, not real money.{" "}
         <Link to="/disclaimer" className="underline underline-offset-2">Disclaimer</Link>
       </div>
+      <StaleBanner />
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
           <NavLink to="/" className="leading-tight">

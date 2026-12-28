@@ -59,9 +59,9 @@ const serverApi = {
   transactions: (p: { page?: number; page_size?: number; type?: string; stock_id?: number }) =>
     request<Page<Transaction>>("GET", "/api/portfolio/transactions", undefined, p),
   archived: () => request<PortfolioSummary[]>("GET", "/api/portfolio/archived"),
-  buy: (body: { stock_id: number; amount_points?: string; quantity?: string }) =>
+  buy: (body: { stock_id: number; amount_points?: string; quantity?: string; confirm_unusual?: boolean }) =>
     request<OrderResult>("POST", "/api/portfolio/orders/buy", body),
-  sell: (body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean }) =>
+  sell: (body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean; confirm_unusual?: boolean }) =>
     request<OrderResult>("POST", "/api/portfolio/orders/sell", body),
   reset: () => request<PortfolioSummary>("POST", "/api/portfolio/reset", { confirm: true }),
 

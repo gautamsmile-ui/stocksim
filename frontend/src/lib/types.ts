@@ -18,6 +18,7 @@ export interface Stock {
   derived_from?: string; // static edition: index estimated from another index (SENSEX from NIFTY 50)
   first_date?: string | null; // static edition: first day of available history
   intraday?: boolean; // static edition: a 1-day (5-minute) chart is available
+  fx?: { rate: Dec; as_of: string | null } | null; // static edition: rate to the INR balance (null = unavailable)
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number; pages: number }
 export interface PricePoint { trade_date: string; open: Dec; high: Dec; low: Dec; close: Dec; volume: number }
@@ -31,12 +32,16 @@ export interface Transaction {
   id: number; stock_id: number; symbol: string; exchange: string; company_name: string;
   transaction_type: "BUY" | "SELL"; quantity: Dec; price_points_per_share: Dec; total_points: Dec;
   commission_points: Dec; points_balance_after: Dec; realized_pnl_points: Dec | null; executed_at: string; data_date: string;
+  // price_points_per_share is in `currency`; totals and balances are INR. fx_rate is null for INR stocks.
+  currency?: string; fx_rate?: Dec | null; fx_time?: string | null; price_base?: Dec | null; price_time?: string | null;
 }
 export interface Holding {
   stock_id: number; symbol: string; exchange: string; company_name: string; sector: string | null;
   quantity: Dec; average_cost_points: Dec; cost_basis_points: Dec; latest_close: Dec | null; price_date: string | null;
   market_value_points: Dec; unrealized_pnl_points: Dec; unrealized_pnl_percent: Dec | null; day_change_points: Dec;
   allocation_percent: Dec;
+  // latest_close is in `currency`; average cost, value and profit are INR.
+  currency?: string; fx_rate?: Dec | null; latest_close_base?: Dec | null; fx_missing?: boolean; change_percent?: Dec | null;
 }
 export interface PortfolioSummary {
   portfolio_id: number; name: string; starting_points: Dec; available_points: Dec; invested_points: Dec;

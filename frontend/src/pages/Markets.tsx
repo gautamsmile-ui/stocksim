@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { date, points, stockPath } from "../lib/format";
-import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner } from "../components/ui";
+import { date, money, stockPath } from "../lib/format";
+import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner, UnreliableBadge } from "../components/ui";
+import { isUnusualMove } from "../lib/tradingConfig";
 import { PICKS } from "../lib/picks";
 
 // Each tab filters on the exchange explicitly so the lists never overlap.
@@ -109,15 +110,15 @@ export default function Markets() {
                   {data.items.map((s) => (
                     <tr key={s.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(stockPath(s.exchange, s.symbol))}>
                       <td className="td">
-                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Practice prices, not real market data">Practice price</span>}</div>
+                        <div className="flex items-center gap-2 font-medium">{s.symbol}<ExchangeBadge exchange={s.exchange} />{s.source === "demo" && <span className="pill bg-amber-100 text-amber-800" title="Practice prices, not real market data">Practice price</span>}{isUnusualMove(s.quote.change_percent) && <UnreliableBadge />}</div>
                         <div className="max-w-[12rem] truncate text-xs text-slate-500 md:hidden">{s.company_name}</div>
                       </td>
                       <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>
                       <td className="td hidden text-slate-500 lg:table-cell">{s.sector ?? "—"}</td>
                       <td className="td text-right tabular-nums">
-                        {points(s.quote.latest_close)}
+                        {money(s.quote.latest_close, s.currency)}
                       </td>
-                      <td className="td text-right"><Change points={s.quote.change_points} /></td>
+                      <td className="td text-right"><Change points={s.quote.change_points} currency={s.currency} /></td>
                       <td className="td text-right"><Change pct={s.quote.change_percent} /></td>
                       <td className="td hidden text-slate-500 sm:table-cell">{date(s.quote.snapshot_date)}</td>
                     </tr>

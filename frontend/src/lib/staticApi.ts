@@ -11,6 +11,7 @@ import type {
   Dashboard, Holding, IngestionRun, MarketStatus, OrderResult, Page, PortfolioDetail, PortfolioSummary,
   PricePoint, Stock, StockHistory, TokenResponse, Transaction, User,
 } from "./types";
+import { TRADING_RULES, closeTimeUtc, isUnusualMove } from "./tradingConfig";
 
 // ------------------------------------------------------------------ fixed point (scale 1e8)
 const S = 100_000_000n;
@@ -66,6 +67,44 @@ let retiredP: Promise<Retired[]> | null = null;
 const retired = () => (retiredP ??= getJson<Retired[]>("retired.json").catch(() => []));
 const keyOf = (s: { exchange: string; symbol: string }) => `${s.exchange}:${s.symbol}`;
 
+// ------------------------------------------------------------------ exchange rates (balance is in INR)
+interface FxFile { base: string; generated_at: string; rates: Record<string, { rate: string; as_of: string; source?: string }> }
+interface Fx { rate: bigint; rateStr: string; as_of: string | null }
+let fxP: Promise<FxFile> | null = null;
+const fxFile = () => (fxP ??= getJson<FxFile>("fx.json").catch((): FxFile => { fxP = null; return { base: TRADING_RULES.baseCurrency, generated_at: "", rates: {} }; }));
+const BASE = TRADING_RULES.baseCurrency;
+/** Rate from `currency` to the balance currency, or null if missing or too old (never 1:1 by default). */
+async function fxFor(currency: string | null | undefined): Promise<Fx | null> {
+  if (!currency || currency === BASE) return { rate: S, rateStr: "1", as_of: null };
+  const r = (await fxFile()).rates[currency];
+  if (!r) return null;
+  const ageDays = (Date.now() - Date.parse(r.as_of)) / 86_400_000;
+  if (!(ageDays <= TRADING_RULES.maxFxAgeDays)) return null;
+  return { rate: parse(r.rate), rateStr: r.rate, as_of: r.as_of };
+}
+async function requireFx(s: Stock): Promise<Fx> {
+  const fx = await fxFor(s.currency);
+  if (!fx) {
+    throw new ApiError(409, `Trading ${s.symbol} is paused: the ${s.currency} to ${BASE} exchange rate isn't available right now, so its ${s.currency} price can't be converted to your ${BASE} balance. Please try again later.`);
+  }
+  return fx;
+}
+/** Native price (1e-8 units) converted to the balance currency. */
+const toBase = (native: bigint, fx: Fx) => roundDiv(native * fx.rate, S);
+const money = (u: bigint) => `₹${Number(fmt(u, 2)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** When the stock's latest price was set: that day's close in the exchange's time zone. */
+const CURRENCY_TZ: Record<string, string> = {
+  INR: "Asia/Kolkata", USD: "America/New_York", CAD: "America/Toronto", BRL: "America/Sao_Paulo", JPY: "Asia/Tokyo",
+  HKD: "Asia/Hong_Kong", CNY: "Asia/Shanghai", KRW: "Asia/Seoul", AUD: "Australia/Sydney", GBP: "Europe/London", EUR: "Europe/Berlin",
+};
+function priceTime(s: Stock): string | null {
+  if (!s.quote.snapshot_date) return null;
+  const tz = s.exchange === "NSE" ? "Asia/Kolkata" : s.exchange === "NASDAQ" || s.exchange === "NYSE" ? "America/New_York" : CURRENCY_TZ[s.currency];
+  const close = tz ? SESSIONS[tz]?.[1] : undefined;
+  return tz && close !== undefined ? closeTimeUtc(s.quote.snapshot_date, tz, close) : `${s.quote.snapshot_date}T00:00:00.000Z`;
+}
+
 async function stockByKey(): Promise<Map<string, RawStock>> {
   return new Map((await allStocks()).map((s) => [keyOf(s), s]));
 }
@@ -79,10 +118,14 @@ async function stockById(id: number): Promise<RawStock> {
 interface LUser { id: string; email: string; display_name: string; salt: string; hash: string; created_at: string }
 interface LPortfolio { id: number; name: string; starting: string; current: string; is_active: boolean; archived_at: string | null; created_at: string }
 // asof: latest price date the position reflects; later corporate actions rescale it.
-interface LHolding { portfolio_id: number; key: string; qty: string; avg: string; created_at: string; updated_at: string; asof?: string }
+// avg is the average cost per share in the balance currency (INR). base=true marks positions
+// in foreign-currency stocks booked with an exchange rate (older ones are converted once, see syncData).
+interface LHolding { portfolio_id: number; key: string; qty: string; avg: string; created_at: string; updated_at: string; asof?: string; base?: boolean }
 interface LTxn {
   id: number; portfolio_id: number; key: string; type: "BUY" | "SELL"; qty: string; price: string; total: string;
   commission: string; balance_after: string; realized: string | null; executed_at: string; data_date: string;
+  // price is in the stock's own currency; total/balance/realized are in INR.
+  currency?: string; fx_rate?: string | null; fx_time?: string | null; price_base?: string; price_time?: string | null;
 }
 interface LData { seq: number; portfolios: LPortfolio[]; holdings: LHolding[]; transactions: LTxn[] }
 
@@ -135,6 +178,17 @@ async function syncData(): Promise<{ d: LData; p: LPortfolio; commit: () => void
   let changed = false;
   for (const h of mine) {
     const s = byKey.get(h.key);
+    if (s && s.currency !== BASE && !h.base) {
+      // Bought before prices were converted: the INR spent bought "shares" at the raw USD price.
+      // Rebook the same INR cost at price × rate (shares ÷ rate, cost per share × rate).
+      const fx = await fxFor(s.currency);
+      if (fx) {
+        h.qty = fmt(roundDiv(parse(h.qty) * S, fx.rate), 8);
+        h.avg = fmt(roundDiv(parse(h.avg) * fx.rate, S), 8);
+        h.base = true;
+        changed = true;
+      }
+    }
     if (s) {
       if (!s.actions?.length) continue;
       let asof = h.asof;
@@ -156,7 +210,14 @@ async function syncData(): Promise<{ d: LData; p: LPortfolio; commit: () => void
     } else {
       const r = goneByKey.get(h.key);
       if (!r) continue;
-      const qty = parse(h.qty), price = parse(r.last_close);
+      const qty = parse(h.qty);
+      let price = parse(r.last_close);
+      if (h.base) {
+        const cur = (await allStocks()).find((x) => keyOf(x) === h.key)?.currency;
+        const fx = await fxFor(cur);
+        if (!fx) continue;
+        price = toBase(price, fx);
+      }
       const proceeds = mulQ4(qty, price);
       p.current = fmt(parse(p.current) + proceeds, 4);
       d.transactions.push({
@@ -185,13 +246,20 @@ async function hashPassword(password: string, saltB64?: string): Promise<{ salt:
 // ------------------------------------------------------------------ valuation
 async function holdingsOut(d: LData, p: LPortfolio): Promise<Holding[]> {
   const byKey = await stockByKey();
-  const rows = d.holdings.filter((h) => h.portfolio_id === p.id && parse(h.qty) > 0n).map((h) => {
+  const mine = d.holdings.filter((h) => h.portfolio_id === p.id && parse(h.qty) > 0n);
+  const fxs = new Map<string, Fx | null>();
+  for (const h of mine) { const c = byKey.get(h.key)?.currency ?? BASE; if (!fxs.has(c)) fxs.set(c, await fxFor(c)); }
+  const rows = mine.map((h) => {
     const s = byKey.get(h.key);
+    const currency = s?.currency ?? BASE;
+    const fx = fxs.get(currency) ?? null;
     const qty = parse(h.qty), avg = parse(h.avg);
     const close = s?.quote.latest_close ? parse(s.quote.latest_close) : null;
+    const closeBase = close !== null && fx ? toBase(close, fx) : null;
     const cost = mulQ4(qty, avg);
-    const value = close !== null ? mulQ4(qty, close) : cost;
-    const day = s?.quote.change_points ? mulQ4(qty, parse(s.quote.change_points)) : 0n;
+    // Without a rate a foreign position is shown at what it cost, never at a 1:1 price.
+    const value = closeBase !== null ? mulQ4(qty, closeBase) : cost;
+    const day = s?.quote.change_points && fx ? mulQ4(qty, toBase(parse(s.quote.change_points), fx)) : 0n;
     const [exchange, symbol] = h.key.split(/:(.*)/s);
     return {
       raw: { value, cost, day },
@@ -201,6 +269,8 @@ async function holdingsOut(d: LData, p: LPortfolio): Promise<Holding[]> {
         latest_close: s?.quote.latest_close ?? null, price_date: s?.quote.snapshot_date ?? null,
         market_value_points: fmt(value, 4), unrealized_pnl_points: fmt(value - cost, 4),
         unrealized_pnl_percent: pct(value - cost, cost), day_change_points: fmt(day, 4), allocation_percent: "0.00",
+        currency, fx_rate: fx?.rateStr ?? null, latest_close_base: closeBase !== null ? fmt(closeBase, 4) : null, fx_missing: !fx,
+        change_percent: s?.quote.change_percent ?? null,
       } as Holding,
     };
   });
@@ -233,6 +303,8 @@ async function txnOut(t: LTxn): Promise<Transaction> {
     id: t.id, stock_id: s?.id ?? -1, symbol, exchange, company_name: s?.company_name ?? symbol, transaction_type: t.type,
     quantity: t.qty, price_points_per_share: t.price, total_points: t.total, commission_points: t.commission,
     points_balance_after: t.balance_after, realized_pnl_points: t.realized, executed_at: t.executed_at, data_date: t.data_date,
+    currency: t.currency ?? s?.currency ?? BASE, fx_rate: t.fx_rate ?? null, fx_time: t.fx_time ?? null,
+    price_base: t.price_base ?? null, price_time: t.price_time ?? null,
   };
 }
 
@@ -274,47 +346,81 @@ async function orderResult(d: LData, p: LPortfolio, t: LTxn): Promise<OrderResul
   return { transaction: await txnOut(t), portfolio: await summarize(d, p) };
 }
 
-async function buy(body: { stock_id: number; amount_points?: string; quantity?: string }): Promise<OrderResult> {
+function checkUnusual(s: Stock, confirmed: boolean | undefined) {
+  if (isUnusualMove(s.quote.change_percent) && !confirmed) {
+    throw new ApiError(409, `${s.symbol} moved ${Number(s.quote.change_percent).toFixed(2)}% on its last trading day, more than ${TRADING_RULES.unusualMovePercent}%. This price may be unreliable. Confirm that you want to trade it anyway.`);
+  }
+}
+
+/** The trade's price facts: native price, its INR value, the rate used and when each was set. */
+function priceRecord(s: Stock, price: bigint, priceBase: bigint, fx: Fx) {
+  return {
+    price: fmt(price, 4), price_base: fmt(priceBase, 4), currency: s.currency || BASE,
+    fx_rate: s.currency && s.currency !== BASE ? fx.rateStr : null, fx_time: fx.as_of,
+    data_date: s.quote.snapshot_date!, price_time: priceTime(s),
+  };
+}
+
+async function buy(body: { stock_id: number; amount_points?: string; quantity?: string; confirm_unusual?: boolean }): Promise<OrderResult> {
   const { d, p, commit } = await syncData();
   const s = await stockById(body.stock_id);
   if (!s.is_active) throw new ApiError(400, `${s.symbol} is not currently tradable`);
   if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available yet for ${s.symbol}`);
   if ((body.amount_points === undefined) === (body.quantity === undefined)) throw new ApiError(422, "Provide exactly one of amount_points or quantity");
+  const fx = await requireFx(s);
+  checkUnusual(s, body.confirm_unusual);
+  // The same price the app displays (latest daily close), converted to INR.
   const price = parse(s.quote.latest_close);
-  let qty: bigint;
+  const priceBase = toBase(price, fx);
+  if (priceBase <= 0n) throw new ApiError(409, `No valid price for ${s.symbol}`);
+  let qty: bigint, total: bigint;
   if (body.amount_points !== undefined) {
-    if (decimals(body.amount_points) > 4) throw new ApiError(422, "amount_points: at most 4 decimal places");
+    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
     const budget = q4(parse(body.amount_points)) - COMMISSION;
     if (budget <= 0n) throw new ApiError(422, "Investment amount must be greater than 0");
-    qty = (budget * S) / price; // floor to 1e-8
+    qty = (budget * S) / priceBase; // floor to 1e-8 of a share
+    total = budget + COMMISSION; // an amount order spends exactly that amount
   } else {
-    if (decimals(body.quantity!) > 8) throw new ApiError(422, "quantity: at most 8 decimal places");
+    if (decimals(body.quantity!) > 8) throw new ApiError(422, "Quantity: at most 8 decimal places");
     qty = parse(body.quantity!);
+    total = mulQ4(qty, priceBase) + COMMISSION;
   }
-  if (qty <= 0n) throw new ApiError(400, "Amount is too small to buy any quantity at the current price");
-  const total = mulQ4(qty, price) + COMMISSION;
+  if (qty <= 0n) throw new ApiError(422, "Amount is too small to buy any part of a share at the current price");
   const cash = parse(p.current);
-  if (total > cash) throw new ApiError(422, `Not enough balance: this order needs ${fmt(total, 4)} but your balance is ${fmt(cash, 4)}`);
+  if (total > cash) throw new ApiError(422, `Not enough balance: this order needs ${money(total)} but your balance is ${money(cash)}`);
 
+  // Position limit: what you already hold in this stock plus this order, against total portfolio value.
   const key = keyOf(s);
+  const holdings = await holdingsOut(d, p);
+  const totalValue = cash + holdings.reduce((a, x) => a + parse(x.market_value_points), 0n);
+  const held = parse(holdings.find((x) => `${x.exchange}:${x.symbol}` === key)?.market_value_points ?? "0");
+  const cap = roundDiv(totalValue * BigInt(Math.round(TRADING_RULES.maxPositionPercent * 100)), 10_000n);
+  if (held + total > cap) {
+    const room = cap - held > 0n ? cap - held : 0n;
+    throw new ApiError(422,
+      `Limit reached: at most ${TRADING_RULES.maxPositionPercent}% of your portfolio (${money(cap)}) can be in one stock. ` +
+      (held > 0n ? `You already hold ${money(held)} of ${s.symbol}, so you` : "You") +
+      (room > 0n ? ` can buy up to ${money(room)} more of ${s.symbol}.` : ` can't buy more ${s.symbol} right now.`));
+  }
+
   let h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
-  if (!h) { h = { portfolio_id: p.id, key, qty: "0", avg: "0", created_at: nowIso(), updated_at: nowIso() }; d.holdings.push(h); }
+  if (!h) { h = { portfolio_id: p.id, key, qty: "0", avg: "0", created_at: nowIso(), updated_at: nowIso(), base: true }; d.holdings.push(h); }
   const oldQty = parse(h.qty), oldAvg = parse(h.avg);
   const newQty = oldQty + qty;
   const newAvg = roundDiv(oldQty * oldAvg + total * S, newQty);
-  h.qty = fmt(newQty, 8); h.avg = fmt(newAvg, 8); h.updated_at = nowIso();
+  h.qty = fmt(newQty, 8); h.avg = fmt(newAvg, 8); h.updated_at = nowIso(); h.base = true;
   if (!h.asof || h.asof < s.quote.snapshot_date) h.asof = s.quote.snapshot_date;
   p.current = fmt(cash - total, 4);
   const t: LTxn = {
-    id: ++d.seq, portfolio_id: p.id, key, type: "BUY", qty: fmt(qty, 8), price: fmt(price, 4), total: fmt(total, 4),
-    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: null, executed_at: nowIso(), data_date: s.quote.snapshot_date,
+    id: ++d.seq, portfolio_id: p.id, key, type: "BUY", qty: fmt(qty, 8), total: fmt(total, 4),
+    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: null, executed_at: nowIso(), ...priceRecord(s, price, priceBase, fx),
   };
   d.transactions.push(t);
   commit();
   return orderResult(d, p, t);
 }
 
-async function sell(body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean }): Promise<OrderResult> {
+async function sell(body: { stock_id: number; quantity?: string; amount_points?: string; sell_all?: boolean; confirm_unusual?: boolean }): Promise<OrderResult> {
   const { d, p, commit } = await syncData();
   const s = await stockById(body.stock_id);
   const key = keyOf(s);
@@ -324,27 +430,34 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
   if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available for ${s.symbol}`);
   const given = [body.quantity !== undefined, body.amount_points !== undefined, !!body.sell_all].filter(Boolean).length;
   if (given !== 1) throw new ApiError(422, "Provide exactly one of quantity, amount_points or sell_all");
+  const fx = await requireFx(s);
+  checkUnusual(s, body.confirm_unusual);
   const price = parse(s.quote.latest_close);
-  let qty: bigint;
-  if (body.sell_all) qty = owned;
+  const priceBase = toBase(price, fx);
+  let qty: bigint, proceeds: bigint;
+  if (body.sell_all) { qty = owned; proceeds = mulQ4(qty, priceBase) - COMMISSION; }
   else if (body.amount_points !== undefined) {
-    qty = ((q4(parse(body.amount_points)) + COMMISSION) * S) / price;
-    if (qty > owned) throw new ApiError(422, `Amount exceeds your position value (${fmt(mulQ4(owned, price), 4)})`);
+    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
+    const amount = q4(parse(body.amount_points));
+    if (amount <= 0n) throw new ApiError(422, "Amount must be greater than 0");
+    qty = ((amount + COMMISSION) * S) / priceBase;
+    if (qty > owned) throw new ApiError(422, `You can sell at most ${money(mulQ4(owned, priceBase))} of ${s.symbol} (all ${fmt(owned, 8).replace(/\.?0+$/, "")} shares you own)`);
+    proceeds = amount;
   } else {
-    if (decimals(body.quantity!) > 8) throw new ApiError(422, "quantity: at most 8 decimal places");
+    if (decimals(body.quantity!) > 8) throw new ApiError(422, "Quantity: at most 8 decimal places");
     qty = parse(body.quantity!);
+    proceeds = mulQ4(qty, priceBase) - COMMISSION;
   }
-  if (qty <= 0n) throw new ApiError(400, "Quantity must be positive");
-  if (qty > owned) throw new ApiError(422, `Cannot sell ${fmt(qty, 8)} shares; you own ${h.qty}`);
-  const proceeds = mulQ4(qty, price) - COMMISSION;
+  if (qty <= 0n) throw new ApiError(422, "Quantity must be greater than 0");
+  if (qty > owned) throw new ApiError(422, `You can't sell ${fmt(qty, 8).replace(/\.?0+$/, "")} shares: you own ${h.qty.replace(/\.?0+$/, "")}`);
   const realized = proceeds - mulQ4(qty, parse(h.avg));
   const remaining = owned - qty;
   if (remaining === 0n) d.holdings = d.holdings.filter((x) => x !== h);
   else { h.qty = fmt(remaining, 8); h.updated_at = nowIso(); }
   p.current = fmt(parse(p.current) + proceeds, 4);
   const t: LTxn = {
-    id: ++d.seq, portfolio_id: p.id, key, type: "SELL", qty: fmt(qty, 8), price: fmt(price, 4), total: fmt(proceeds, 4),
-    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: fmt(realized, 4), executed_at: nowIso(), data_date: s.quote.snapshot_date,
+    id: ++d.seq, portfolio_id: p.id, key, type: "SELL", qty: fmt(qty, 8), total: fmt(proceeds, 4),
+    commission: fmt(COMMISSION, 4), balance_after: p.current, realized: fmt(realized, 4), executed_at: nowIso(), ...priceRecord(s, price, priceBase, fx),
   };
   d.transactions.push(t);
   commit();
@@ -441,7 +554,8 @@ export const staticApi = {
   stock: async (exchange: string, symbol: string): Promise<Stock> => {
     const s = (await stockByKey()).get(`${exchange.toUpperCase()}:${symbol.toUpperCase()}`);
     if (!s) throw new ApiError(404, `Stock ${exchange}:${symbol} not found`);
-    return s;
+    const fx = await fxFor(s.currency);
+    return { ...s, fx: fx ? { rate: fx.rateStr, as_of: fx.as_of } : null };
   },
   history: async (exchange: string, symbol: string, range: string): Promise<StockHistory> => {
     const s = await staticApi.stock(exchange, symbol);

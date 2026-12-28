@@ -1,6 +1,6 @@
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PricePoint } from "../lib/types";
-import { date, points } from "../lib/format";
+import { date, money, points } from "../lib/format";
 import { chartColors, useTheme } from "../lib/theme";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -8,7 +8,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const minutes = (d: string) => Number(d.slice(11, 13)) * 60 + Number(d.slice(14, 16));
 
-export default function PriceChart({ data, intraday = false, session = null, prevClose = null }: { data: PricePoint[]; intraday?: boolean; session?: [number, number] | null; prevClose?: number | null }) {
+export default function PriceChart({ data, intraday = false, session = null, prevClose = null, currency = "INR" }: { data: PricePoint[]; intraday?: boolean; session?: [number, number] | null; prevClose?: number | null; currency?: string }) {
   const { dark } = useTheme();
   const c = chartColors(dark);
   const series = data.map((p) => ({ d: p.trade_date, m: intraday ? minutes(p.trade_date) : 0, close: Number(p.close) }));
@@ -46,14 +46,14 @@ export default function PriceChart({ data, intraday = false, session = null, pre
             : <XAxis dataKey="d" tickFormatter={tick} tick={{ fontSize: 11, fill: c.axis }} minTickGap={40} tickLine={false} axisLine={false} />}
           <YAxis domain={prevClose != null ? [yMin - pad, yMax + pad] : ["auto", "auto"]} tick={{ fontSize: 11, fill: c.axis }} width={64} tickFormatter={(v: number) => points(v, 0)} tickLine={false} axisLine={false} />
           <Tooltip
-            formatter={(v: number) => [points(v), "Price"]}
+            formatter={(v: number) => [money(v, currency), "Price"]}
             labelFormatter={(l: string | number) => (intraday ? `${date(day)}, ${hm(Number(l))}` : date(String(l)))}
             contentStyle={{ borderRadius: 8, border: `1px solid ${c.tooltipBorder}`, background: c.tooltipBg, color: c.text, fontSize: 12 }}
             labelStyle={{ color: c.text }}
           />
           {prevClose != null && (
             <ReferenceLine y={prevClose} stroke={c.axis} strokeDasharray="4 4" ifOverflow="extendDomain"
-              label={{ value: `Previous close ${points(prevClose)}`, position: "insideBottomLeft", fontSize: 11, fill: c.axis }} />
+              label={{ value: `Previous close ${money(prevClose, currency)}`, position: "insideBottomLeft", fontSize: 11, fill: c.axis }} />
           )}
           <Area type="linear" dataKey="close" stroke={color} strokeWidth={2} fill="url(#fill)" dot={false} isAnimationActive={false} />
         </AreaChart>

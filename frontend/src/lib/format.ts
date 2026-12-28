@@ -42,3 +42,24 @@ export function dateTime(v: string | null | undefined): string {
 }
 
 export const stockPath = (exchange: string, symbol: string) => `/stocks/${exchange}/${encodeURIComponent(symbol)}`;
+
+const SYMBOLS: Record<string, string> = { INR: "₹", USD: "$" };
+
+/** An amount with its currency: "₹1,000.00", "$138.81", "HKD 26,000.00" (other currencies use the code). */
+export function money(v: string | number | null | undefined, currency = "INR", digits = 2): string {
+  const n = num(v);
+  if (Number.isNaN(n)) return "—";
+  const body = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const sym = SYMBOLS[currency];
+  return `${n < 0 ? "-" : ""}${sym ? sym + body : `${currency} ${body}`}`;
+}
+
+export function signedMoney(v: string | number | null | undefined, currency = "INR", digits = 2): string {
+  const n = num(v);
+  if (Number.isNaN(n)) return "—";
+  return `${n > 0 ? "+" : ""}${money(n, currency, digits)}`;
+}
+
+/** Balance-currency amount (the balance and all portfolio values are INR). */
+export const inr = (v: string | number | null | undefined, digits = 2) => money(v, "INR", digits);
+export const signedInr = (v: string | number | null | undefined, digits = 2) => signedMoney(v, "INR", digits);

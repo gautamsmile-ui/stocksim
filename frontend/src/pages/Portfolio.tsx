@@ -2,7 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { date, percent, points, qty, signedPoints, stockPath, tone } from "../lib/format";
+import { date, inr, money, percent, qty, signedInr, stockPath, tone } from "../lib/format";
 import { Empty, ErrorBox, ExchangeBadge, Pagination, Spinner, StatCard } from "../components/ui";
 import AllocationChart from "../components/AllocationChart";
 import TransactionsTable from "../components/TransactionsTable";
@@ -34,11 +34,11 @@ export default function Portfolio() {
       {selling && <SellDialog holding={selling} available={p.available_points} onClose={() => setSelling(null)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Total value" value={points(p.total_value_points, 0)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} since you started</span>} />
-        <StatCard label="Balance" value={points(p.available_points, 0)} />
-        <StatCard label="In stocks" value={points(p.holdings_value_points, 0)} sub={`you paid ${points(p.invested_points, 0)}`} />
-        <StatCard label="Profit if sold today" value={<span className={tone(p.unrealized_pnl_points)}>{signedPoints(p.unrealized_pnl_points, 0)}</span>} />
-        <StatCard label="Profit from sales" value={<span className={tone(p.realized_pnl_points)}>{signedPoints(p.realized_pnl_points, 0)}</span>} />
+        <StatCard label="Total value" value={inr(p.total_value_points, 0)} sub={<span className={tone(p.total_return_percent)}>{percent(p.total_return_percent)} since you started</span>} />
+        <StatCard label="Balance" value={inr(p.available_points, 0)} />
+        <StatCard label="In stocks" value={inr(p.holdings_value_points, 0)} sub={`you paid ${inr(p.invested_points, 0)}`} />
+        <StatCard label="Profit if sold today" value={<span className={tone(p.unrealized_pnl_points)}>{signedInr(p.unrealized_pnl_points, 0)}</span>} />
+        <StatCard label="Profit from sales" value={<span className={tone(p.realized_pnl_points)}>{signedInr(p.realized_pnl_points, 0)}</span>} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -49,7 +49,7 @@ export default function Portfolio() {
               <table className="min-w-full divide-y divide-slate-100">
                 <thead>
                   <tr>
-                    <th className="th">Stock</th><th className="th text-right">Shares</th><th className="th text-right">You paid</th>
+                    <th className="th">Stock</th><th className="th text-right">Shares</th><th className="th text-right">You paid (each)</th>
                     <th className="th text-right">Price now</th><th className="th text-right">Worth</th><th className="th text-right">Profit</th>
                     <th className="th hidden text-right xl:table-cell">Today</th><th className="th hidden text-right xl:table-cell">Share of all</th>
                   </tr>
@@ -66,13 +66,18 @@ export default function Portfolio() {
                         <div className="max-w-[12rem] truncate text-xs text-slate-500">{h.company_name}</div>
                       </td>
                       <td className="td text-right tabular-nums">{qty(h.quantity)}</td>
-                      <td className="td text-right tabular-nums">{points(h.average_cost_points)}</td>
-                      <td className="td text-right tabular-nums" title={`Close on ${date(h.price_date)}`}>{points(h.latest_close)}</td>
-                      <td className="td text-right tabular-nums">{points(h.market_value_points)}</td>
-                      <td className={`td text-right tabular-nums ${tone(h.unrealized_pnl_points)}`}>
-                        {signedPoints(h.unrealized_pnl_points)}<div className="text-xs">{percent(h.unrealized_pnl_percent)}</div>
+                      <td className="td text-right tabular-nums">{inr(h.average_cost_points)}</td>
+                      <td className="td text-right tabular-nums" title={`Close on ${date(h.price_date)}`}>
+                        {money(h.latest_close, h.currency)}
+                        {h.currency && h.currency !== "INR" && (
+                          <div className="text-xs text-slate-500">{h.latest_close_base ? `≈ ${inr(h.latest_close_base)}` : "rate unavailable"}</div>
+                        )}
                       </td>
-                      <td className={`td hidden text-right tabular-nums xl:table-cell ${tone(h.day_change_points)}`}>{signedPoints(h.day_change_points)}</td>
+                      <td className="td text-right tabular-nums">{inr(h.market_value_points)}</td>
+                      <td className={`td text-right tabular-nums ${tone(h.unrealized_pnl_points)}`}>
+                        {signedInr(h.unrealized_pnl_points)}<div className="text-xs">{percent(h.unrealized_pnl_percent)}</div>
+                      </td>
+                      <td className={`td hidden text-right tabular-nums xl:table-cell ${tone(h.day_change_points)}`}>{signedInr(h.day_change_points)}</td>
                       <td className="td hidden text-right tabular-nums xl:table-cell">{Number(h.allocation_percent).toFixed(1)}%</td>
                     </tr>
                   ))}

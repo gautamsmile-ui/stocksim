@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { date, percent, points, qty, signedPoints, tone } from "../lib/format";
-import { Change, Empty, ErrorBox, ExchangeBadge, Spinner } from "../components/ui";
+import { date, dateTime, inr, money, percent, qty, signedInr, tone } from "../lib/format";
+import { isUnusualMove } from "../lib/tradingConfig";
+import { Change, Empty, ErrorBox, ExchangeBadge, Spinner, UnreliableBadge } from "../components/ui";
 import PriceChart from "../components/PriceChart";
 import TradePanel from "../components/TradePanel";
 import TransactionsTable from "../components/TransactionsTable";
@@ -69,9 +70,17 @@ export default function StockDetail() {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-3xl font-extrabold tabular-nums">{points(s.quote.latest_close)}</div>
-          <Change points={s.quote.change_points} pct={s.quote.change_percent} className="text-sm" />
-          <div className="text-xs text-slate-500">Price on {date(s.quote.snapshot_date)} · previous close {points(s.quote.previous_close)}</div>
+          <div className="text-3xl font-extrabold tabular-nums">{money(s.quote.latest_close, s.currency)}</div>
+          <Change points={s.quote.change_points} pct={s.quote.change_percent} currency={s.currency} className="text-sm" />
+          <div className="text-xs text-slate-500">Price on {date(s.quote.snapshot_date)} · previous close {money(s.quote.previous_close, s.currency)}</div>
+          {s.currency !== "INR" && s.fx !== undefined && (
+            <div className="text-xs text-slate-500">
+              {s.fx ? `≈ ${inr(Number(s.quote.latest_close) * Number(s.fx.rate))} at ${Number(s.fx.rate)} ₹ per ${s.currency === "USD" ? "$" : s.currency}${s.fx.as_of ? ` (rate of ${dateTime(s.fx.as_of)})` : ""}` : `${s.currency} to ₹ rate unavailable`}
+            </div>
+          )}
+          {isUnusualMove(s.quote.change_percent) && (
+            <div className="mt-1 flex justify-end"><UnreliableBadge /></div>
+          )}
         </div>
       </div>
 
@@ -87,11 +96,11 @@ export default function StockDetail() {
                 ))}
               </div>
             </div>
-            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} session={history.data?.session} prevClose={prevClose} /> : <Empty>No price history yet.</Empty>}
+            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} session={history.data?.session} prevClose={prevClose} currency={s.currency} /> : <Empty>No price history yet.</Empty>}
             {pts.length > 0 && (
               <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-slate-500">Highest</dt><dd className="font-bold tabular-nums">{points(rangeHigh)}</dd></div>
-                <div><dt className="text-slate-500">Lowest</dt><dd className="font-bold tabular-nums">{points(rangeLow)}</dd></div>
+                <div><dt className="text-slate-500">Highest</dt><dd className="font-bold tabular-nums">{money(rangeHigh, s.currency)}</dd></div>
+                <div><dt className="text-slate-500">Lowest</dt><dd className="font-bold tabular-nums">{money(rangeLow, s.currency)}</dd></div>
                 <div><dt className="text-slate-500">{range === "1D" ? "Change that day" : "Change in this time"}</dt><dd className={`font-bold tabular-nums ${tone(rangeReturn)}`}>{percent(rangeReturn)}</dd></div>
                 <div><dt className="text-slate-500">{intraday ? "Last price at" : range === "ALL" ? "Prices since" : "Shares traded (last day)"}</dt>
                   <dd className="font-bold tabular-nums">{intraday ? last.trade_date.slice(11) : range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-US")}</dd></div>
@@ -111,10 +120,10 @@ export default function StockDetail() {
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 <div><dt className="text-slate-500">Shares</dt><dd className="font-bold tabular-nums">{qty(h.quantity)}</dd></div>
-                <div><dt className="text-slate-500">You paid (each)</dt><dd className="font-bold tabular-nums">{points(h.average_cost_points)}</dd></div>
-                <div><dt className="text-slate-500">Worth now</dt><dd className="font-bold tabular-nums">{points(h.market_value_points)}</dd></div>
+                <div><dt className="text-slate-500">You paid (each)</dt><dd className="font-bold tabular-nums">{inr(h.average_cost_points)}</dd></div>
+                <div><dt className="text-slate-500">Worth now</dt><dd className="font-bold tabular-nums">{inr(h.market_value_points)}</dd></div>
                 <div><dt className="text-slate-500">Profit if you sold</dt>
-                  <dd className={`tabular-nums ${tone(h.unrealized_pnl_points)}`}>{signedPoints(h.unrealized_pnl_points)} ({percent(h.unrealized_pnl_percent)})</dd></div>
+                  <dd className={`tabular-nums ${tone(h.unrealized_pnl_points)}`}>{signedInr(h.unrealized_pnl_points)} ({percent(h.unrealized_pnl_percent)})</dd></div>
               </dl>
             </div>
           )}

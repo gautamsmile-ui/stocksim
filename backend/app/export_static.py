@@ -39,6 +39,7 @@ from app.config import get_settings
 from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, recompute_actions, refresh_known_splits
 from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
 from app.ingestion.demo import DemoProvider
+from app.ingestion.fx import export_fx
 from app.ingestion.nse_discovery import discover_nse_stocks
 from app.ingestion.nse_history import current_frontier, deep_backfill, thin_old_rows
 from app.ingestion.service import build_providers, refresh_snapshot, run_ingestion, upsert_prices
@@ -442,6 +443,15 @@ def main() -> None:
         except Exception:
             log.exception("intraday export failed")
     meta = export(args.out, discovery, history, intraday)
+    # Exchange rates into INR for every non-INR currency in the app (the balance is in INR).
+    with session_factory()() as db:
+        currencies = {c for (c,) in db.execute(select(Stock.currency).where(Stock.is_active.is_(True)).distinct())}
+    fx_provider = None
+    if not args.skip_ingest and settings.market_data_mode == "live":
+        providers = build_providers(settings)
+        fx_provider = next((p for p in (providers.us, providers.world_index) if hasattr(p, "_get")), None)
+    fx = export_fx(args.out, fx_provider, currencies, Path(settings.data_cache_dir))
+    log.info("FX rates: %s", {k: v["rate"] for k, v in fx["rates"].items()})
     log.info("Exported: %s", json.dumps({k: v for k, v in meta.items() if k != "sources"}))
 
 

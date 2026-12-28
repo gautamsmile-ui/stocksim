@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { percent, signedPoints, tone } from "../lib/format";
+import { percent, signedPoints, tone, signedMoney } from "../lib/format";
 
 export function Spinner({ label = "Loading…" }: { label?: string }) {
   return (
@@ -29,11 +29,11 @@ export function StatCard({ label, value, sub, subTone, hint }: { label: string; 
   );
 }
 
-export function Change({ points, pct, className = "" }: { points?: string | null; pct?: string | null; className?: string }) {
+export function Change({ points, pct, currency, className = "" }: { points?: string | null; pct?: string | null; currency?: string; className?: string }) {
   const ref = pct ?? points;
   return (
     <span className={`tabular-nums ${tone(ref)} ${className}`}>
-      {points !== undefined && signedPoints(points)}
+      {points !== undefined && (currency ? signedMoney(points, currency) : signedPoints(points))}
       {points !== undefined && pct !== undefined && " "}
       {pct !== undefined && <span>({percent(pct)})</span>}
     </span>
@@ -64,4 +64,13 @@ export function Pagination({ page, pages, onChange }: { page: number; pages: num
 
 export function SimBadge() {
   return <span className="pill bg-amber-100 text-amber-800">Simulation · not real money</span>;
+}
+
+/** Shown on stocks whose last daily move is at or above TRADING_RULES.unusualMovePercent. */
+export function UnreliableBadge({ className = "" }: { className?: string }) {
+  return (
+    <span className={`pill bg-amber-100 text-amber-800 ${className}`} title="This price moved a lot in one day. It may be a real move, a corporate action or bad data.">
+      Price may be unreliable
+    </span>
+  );
 }

@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Stock } from "../lib/types";
-import { points, stockPath } from "../lib/format";
+import { money, stockPath } from "../lib/format";
 import { Change, ExchangeBadge } from "./ui";
 
 /** Global stock search with live suggestions. Press "/" anywhere to focus it. */
@@ -115,7 +115,7 @@ export default function HeaderSearch({ className = "" }: { className?: string })
                       <div className="truncate text-xs text-slate-500">{s.company_name}</div>
                     </div>
                     <div className="shrink-0 text-right text-sm">
-                      <div className="tabular-nums">{points(s.quote.latest_close)}</div>
+                      <div className="tabular-nums">{money(s.quote.latest_close, s.currency)}</div>
                       <Change pct={s.quote.change_percent} className="text-xs" />
                     </div>
                   </button>

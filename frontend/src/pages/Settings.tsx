@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { date, dateTime, percent, points, tone } from "../lib/format";
+import { date, dateTime, inr, percent, tone } from "../lib/format";
 import { ErrorBox } from "../components/ui";
 import { STATIC_MODE } from "../lib/http";
 import { ThemePicker } from "../lib/theme";
@@ -166,7 +166,7 @@ export default function Settings() {
               {archived.data.map((a) => (
                 <li key={a.portfolio_id} className="flex justify-between py-1.5">
                   <span>Started {date(a.created_at)}</span>
-                  <span className="tabular-nums">{points(a.total_value_points)} <span className={tone(a.total_return_percent)}>({percent(a.total_return_percent)})</span></span>
+                  <span className="tabular-nums">{inr(a.total_value_points)} <span className={tone(a.total_return_percent)}>({percent(a.total_return_percent)})</span></span>
                 </li>
               ))}
             </ul>
