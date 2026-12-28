@@ -3,50 +3,51 @@ import { APP_NAME } from "../lib/brand";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
-    title: "This is a simulation",
+    title: "This is practice",
     body: [
-      `${APP_NAME} is a stock market simulator. Every balance, price paid, profit and loss in the app is virtual.`,
-      "The virtual balance is not money. It has no cash value and cannot be bought, topped up, withdrawn, transferred or exchanged for anything.",
+      `${APP_NAME} lets you practise buying and selling shares. All the money in the app is pretend money.`,
+      "You cannot pay money in or take money out. The pretend money cannot be swapped for anything.",
     ],
   },
   {
-    title: "No real trading",
+    title: "No real buying or selling",
     body: [
-      "Buying and selling in the app does not place any order with a broker or on any exchange. You do not own shares of any company shown in the app.",
-      "There are no payments, in-app purchases, brokerage accounts or identity checks.",
+      "When you buy or sell in the app, nothing happens in the real world. You do not own any real shares.",
+      "There are no payments, no in-app purchases and no bank or broker accounts.",
     ],
   },
   {
-    title: "About the prices",
+    title: "Where the prices come from",
     body: [
-      "Prices are taken from public sources (NSE India and Yahoo Finance): daily closing prices, and 5-minute prices for the latest trading day where available. They may be delayed, incomplete or wrong.",
-      "Prices are shown as plain numbers, exactly as the market quotes them, and the virtual balance uses the same numbers. No currency is shown and no currency conversion is made.",
-      'A few instruments may use simulated prices when real ones are unavailable; these are labelled "Practice price".',
+      "Prices come from public sources (NSE India and Yahoo Finance). They are the price at the end of each trading day, and every 5 minutes on the latest day when we have it. They can be late or wrong.",
+      "Your pretend money is in Indian rupees (₹). U.S. share prices are in dollars ($). When you buy a U.S. share, the app changes dollars into rupees using the latest exchange rate, and shows you both.",
+      "To make numbers easier, the app rounds most amounts to whole rupees and describes changes in words. The exact numbers are still used for all the sums behind the scenes.",
+      'If a real price is missing, a few items may use a made-up practice price. These say "Practice price".',
     ],
   },
   {
-    title: "Not investment advice",
+    title: "This is not advice",
     body: [
-      "Nothing in the app, including lists of companies, top movers or charts, is a recommendation to buy, sell or hold any security.",
-      "Results in a simulator do not predict real results. Real investing involves the risk of losing money, as well as fees and taxes, and minors need a parent or guardian to take part.",
+      "Nothing in the app tells you what to buy, sell or keep. This includes lists, charts and examples.",
+      "Doing well in practice does not mean you will do well with real money. Real investing can lose money and has fees and taxes.",
     ],
   },
   {
     title: "Names and trademarks",
     body: [
-      `Company names, tickers and index names belong to their owners. ${APP_NAME} is not affiliated with, sponsored or endorsed by any company, exchange, index provider or data provider shown in the app.`,
+      `Company and index names belong to their owners. ${APP_NAME} is not connected to, or approved by, any company, stock exchange or data provider shown in the app.`,
     ],
   },
   {
-    title: "Children and privacy",
+    title: "Privacy",
     body: [
-      `${APP_NAME} is meant to be used by children together with a parent or teacher. It has no ads and no purchases, and profiles are stored only on the device.`,
+      "There are no ads and no purchases. Your profile and your practice trades are saved only on your device.",
     ],
   },
   {
-    title: "No warranty",
+    title: "No promises",
     body: [
-      `${APP_NAME} is provided "as is", without warranties of any kind. We are not liable for any decision made, or loss suffered, based on anything shown in the app.`,
+      `${APP_NAME} is provided "as is". We are not responsible for any choice you make, or any money you lose, because of something you saw in the app.`,
     ],
   },
 ];
@@ -55,8 +56,8 @@ export default function Disclaimer() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl">Disclaimer</h1>
-        <p className="text-slate-500">Please read this before using {APP_NAME}. Last updated 6 December 2026.</p>
+        <h1 className="text-2xl">About this app</h1>
+        <p className="text-slate-500">Please read this before using {APP_NAME}. Last updated 28 December 2026.</p>
       </div>
       <div className="card space-y-5">
         {SECTIONS.map((s, i) => (

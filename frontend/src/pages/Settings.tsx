@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { date, dateTime, inr, percent, tone } from "../lib/format";
+import { date, dateTime } from "../lib/format";
+import { aheadBehind, amount, gainDirection, toneOf } from "../lib/plain";
 import { ErrorBox } from "../components/ui";
 import { STATIC_MODE } from "../lib/http";
 import { ThemePicker } from "../lib/theme";
@@ -16,16 +17,16 @@ function DataStatusPanel() {
     <div className="card space-y-3">
       <h2 className="text-lg">Where prices come from</h2>
       <p className="text-sm text-slate-500">
-        Real prices are fetched automatically after each trading day. Last update: {dateTime(status.data.generated_at)}.
+        New prices are fetched by themselves every few hours. Last checked: {dateTime(status.data.generated_at)}.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         {status.data.markets.map((m) => (
           <div key={m.market} className="rounded-lg bg-slate-50 p-3 text-sm">
-            <div className="text-slate-500">{m.market === "IN" ? "India (NSE)" : m.market === "INDEX" ? "Indexes" : "U.S."}</div>
-            <div className="font-medium">Latest close: {date(m.latest_trade_date)}</div>
+            <div className="text-slate-500">{m.market === "IN" ? "India" : m.market === "INDEX" ? "Indexes" : "USA"}</div>
+            <div className="font-medium">Prices from {date(m.latest_trade_date)}</div>
             <div className="text-xs text-slate-500">
-              {m.active_stocks} {m.market === "INDEX" ? "indexes" : "stocks"}
-              {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks} with practice prices` : " · real prices"}
+              {m.active_stocks.toLocaleString("en-US")} {m.market === "INDEX" ? "indexes" : "companies"}
+              {m.demo_stocks ? ` · ${m.demo_stocks === m.active_stocks ? "all" : m.demo_stocks.toLocaleString("en-US")} with practice prices` : " · real prices"}
             </div>
           </div>
         ))}
@@ -135,38 +136,38 @@ export default function Settings() {
         <h2 className="mb-3 text-lg">Your profile</h2>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div><dt className="text-slate-500">Name</dt><dd className="font-bold">{user?.display_name}</dd></div>
-          <div><dt className="text-slate-500">{STATIC_MODE ? "Nickname (to log in)" : "Email"}</dt><dd className="font-bold">{user?.email}</dd></div>
-          <div><dt className="text-slate-500">Playing since</dt><dd className="font-bold">{date(user?.created_at)}</dd></div>
+          <div><dt className="text-slate-500">{STATIC_MODE ? "Username (to log in)" : "Email"}</dt><dd className="font-bold">{user?.email}</dd></div>
+          <div><dt className="text-slate-500">Started on</dt><dd className="font-bold">{date(user?.created_at)}</dd></div>
         </dl>
-        {STATIC_MODE && <p className="mt-3 text-xs text-slate-500">This profile is saved only on this device. Clearing the app or browser data removes it.</p>}
+        {STATIC_MODE && <p className="mt-3 text-xs text-slate-500">Your profile is saved only on this device. If you clear the app or browser data, it is deleted.</p>}
         <button className="btn-secondary mt-4" onClick={logout}>Log out</button>
       </div>
 
       <div className="card">
         <h2 className="mb-1 text-lg">Light or dark?</h2>
-        <p className="mb-3 text-sm text-slate-500">Automatic follows your device's setting.</p>
+        <p className="mb-3 text-sm text-slate-500">"Automatic" uses the same setting as your device.</p>
         <ThemePicker />
       </div>
 
       <div className="card border-rose-200">
         <h2 className="text-lg text-rose-700">Start over</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Begin a new game with a balance of 100,000. Your current game is saved in the list below, so you can compare how you did.
+          Start again with ₹100,000 of practice money. What you have now is kept in the list below, so you can look back at it.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className="input w-56" placeholder='Type "RESET" to be sure' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+          <input className="input w-56" placeholder='Type RESET to be sure' value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
           <button className="btn-danger" disabled={confirmText !== "RESET" || reset.isPending} onClick={() => reset.mutate()}>Start over</button>
         </div>
-        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">New game started. Your balance is 100,000 again.</p>}
+        {reset.isSuccess && <p className="mt-2 text-sm text-emerald-700">Done. You have ₹100,000 of practice money again.</p>}
         {reset.error && <div className="mt-2"><ErrorBox error={reset.error} /></div>}
         {archived.data && archived.data.length > 0 && (
           <div className="mt-4">
-            <h3 className="mb-2 text-sm font-bold">Your earlier games</h3>
+            <h3 className="mb-2 text-sm font-bold">Earlier tries</h3>
             <ul className="divide-y divide-slate-100 text-sm">
               {archived.data.map((a) => (
                 <li key={a.portfolio_id} className="flex justify-between py-1.5">
                   <span>Started {date(a.created_at)}</span>
-                  <span className="tabular-nums">{inr(a.total_value_points)} <span className={tone(a.total_return_percent)}>({percent(a.total_return_percent)})</span></span>
+                  <span>Ended with {amount(a.total_value_points)} · <span className={toneOf(gainDirection(a.total_return_points))}>{aheadBehind(a.total_return_points, "")}</span></span>
                 </li>
               ))}
             </ul>
@@ -175,11 +176,11 @@ export default function Settings() {
       </div>
 
       <div className="card">
-        <h2 className="mb-1 text-lg">For parents and teachers</h2>
+        <h2 className="mb-1 text-lg">Good to know</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
-          <li>{APP_NAME} is a simulator with a virtual balance. There is no real money, no payments, no ads and no real trading.</li>
-          <li>Prices are real end-of-day prices from Indian and U.S. markets (a few are marked "practice prices").</li>
-          <li>{STATIC_MODE ? "The profile (a nickname and password) is stored only on this device and is never sent anywhere." : "Profiles are stored on this server."}</li>
+          <li>{APP_NAME} is for practice. The money is not real. There are no payments, no ads and no real buying or selling.</li>
+          <li>Prices are real prices from India and the USA, from the end of each trading day. A few are marked "Practice price".</li>
+          <li>{STATIC_MODE ? "Your profile (username and password) is kept only on this device and is never sent anywhere." : "Profiles are stored on this server."}</li>
         </ul>
       </div>
 
@@ -187,7 +188,7 @@ export default function Settings() {
 
       <p className="text-center text-xs text-slate-500">
         <a className="hover:underline" href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noreferrer">Privacy policy</a>
-        {" · "}<Link className="hover:underline" to="/disclaimer">Disclaimer</Link>
+        {" · "}<Link className="hover:underline" to="/disclaimer">About this app</Link>
       </p>
     </div>
   );

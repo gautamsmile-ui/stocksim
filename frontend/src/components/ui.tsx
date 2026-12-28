@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { percent, signedPoints, tone, signedMoney } from "../lib/format";
+import { arrow, changeSentence, direction, moveWords, toneOf } from "../lib/plain";
 
 export function Spinner({ label = "Loading…" }: { label?: string }) {
   return (
@@ -29,13 +29,15 @@ export function StatCard({ label, value, sub, subTone, hint }: { label: string; 
   );
 }
 
-export function Change({ points, pct, currency, className = "" }: { points?: string | null; pct?: string | null; currency?: string; className?: string }) {
-  const ref = pct ?? points;
+/**
+ * A price change in plain words with an arrow: "▲ Up a little". With `long`, adds
+ * the concrete part: "▲ Went up a little · ₹2 more for every ₹100". No percentages.
+ */
+export function Change({ pct, long = false, className = "" }: { pct?: string | null; long?: boolean; className?: string }) {
+  const d = direction(pct);
   return (
-    <span className={`tabular-nums ${tone(ref)} ${className}`}>
-      {points !== undefined && (currency ? signedMoney(points, currency) : signedPoints(points))}
-      {points !== undefined && pct !== undefined && " "}
-      {pct !== undefined && <span>({percent(pct)})</span>}
+    <span className={`${toneOf(d)} ${className}`}>
+      <span aria-hidden="true">{arrow(d)} </span>{long ? changeSentence(pct) : moveWords(pct, false)}
     </span>
   );
 }
@@ -47,7 +49,7 @@ export function ExchangeBadge({ exchange }: { exchange: string }) {
     : exchange === "INDEX" ? "bg-teal-50 text-teal-700"
     : exchange === "PRIVATE" ? "bg-fuchsia-50 text-fuchsia-700"
     : "bg-indigo-50 text-indigo-700";
-  const label = exchange === "INDEX" ? "Index" : exchange === "PRIVATE" ? "Private" : exchange;
+  const label = exchange === "INDEX" ? "Index" : exchange === "PRIVATE" ? "Private" : exchange === "NSE" ? "India" : "USA";
   return <span className={`pill ${cls}`}>{label}</span>;
 }
 
@@ -63,14 +65,14 @@ export function Pagination({ page, pages, onChange }: { page: number; pages: num
 }
 
 export function SimBadge() {
-  return <span className="pill bg-amber-100 text-amber-800">Simulation · not real money</span>;
+  return <span className="pill bg-amber-100 text-amber-800">Practice only · not real money</span>;
 }
 
 /** Shown on stocks whose last daily move is at or above TRADING_RULES.unusualMovePercent. */
 export function UnreliableBadge({ className = "" }: { className?: string }) {
   return (
-    <span className={`pill bg-amber-100 text-amber-800 ${className}`} title="This price moved a lot in one day. It may be a real move, a corporate action or bad data.">
-      Price may be unreliable
+    <span className={`pill bg-amber-100 text-amber-800 ${className}`} title="This price changed by a very big amount in one day. It could be real, or the data could be wrong.">
+      Unusual price: take care
     </span>
   );
 }

@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Stock } from "../lib/types";
-import { money, stockPath } from "../lib/format";
+import { stockPath } from "../lib/format";
+import { amount } from "../lib/plain";
 import { Change, ExchangeBadge } from "./ui";
 
 /** Global stock search with live suggestions. Press "/" anywhere to focus it. */
@@ -81,8 +82,8 @@ export default function HeaderSearch({ className = "" }: { className?: string })
         ref={inputRef}
         type="search"
         className="input py-1.5 pl-9 pr-8"
-        placeholder="Search stocks, e.g. TCS or Apple"
-        aria-label="Search stocks"
+        placeholder="Find a company, for example TCS or Apple"
+        aria-label="Find a company"
         role="combobox"
         aria-expanded={showPanel}
         aria-controls="header-search-results"
@@ -98,7 +99,7 @@ export default function HeaderSearch({ className = "" }: { className?: string })
         <div id="header-search-results" role="listbox" className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-lg">
           {results.length === 0 ? (
             <div className="px-4 py-3 text-sm text-slate-500">
-              {isFetching || text.trim() !== term ? "Searching…" : `No stocks match “${text.trim()}”.`}
+              {isFetching || text.trim() !== term ? "Searching…" : `Nothing found for “${text.trim()}”.`}
             </div>
           ) : (
             <ul className="max-h-96 overflow-y-auto py-1">
@@ -115,7 +116,7 @@ export default function HeaderSearch({ className = "" }: { className?: string })
                       <div className="truncate text-xs text-slate-500">{s.company_name}</div>
                     </div>
                     <div className="shrink-0 text-right text-sm">
-                      <div className="tabular-nums">{money(s.quote.latest_close, s.currency)}</div>
+                      <div className="tabular-nums">{amount(s.quote.latest_close, s.currency)}</div>
                       <Change pct={s.quote.change_percent} className="text-xs" />
                     </div>
                   </button>

@@ -1,4 +1,4 @@
-/** App name. The brand is a plain wordmark (no picture logo); the app icon is a letter "p". */
-export const APP_NAME = "Papertrade";
-export const TAGLINE = "Stock market simulator";
-export const START_BALANCE = "100,000";
+/** App name. The brand is a plain wordmark (no picture logo). */
+export const APP_NAME = "Plain Stocks";
+export const TAGLINE = "Practice investing, in plain words";
+export const START_BALANCE = "₹100,000";

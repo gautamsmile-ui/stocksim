@@ -2,15 +2,10 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type { Holding, OrderResult, PortfolioSummary, Stock } from "../lib/types";
-import { date, inr, money, qty, signedInr, tone } from "../lib/format";
+import { date } from "../lib/format";
+import { aheadBehind, amount as fmtAmount, fractionWords, gainDirection, sharesWords, toneOf } from "../lib/plain";
 import { TRADING_RULES, isUnusualMove } from "../lib/tradingConfig";
 import SellDialog from "./SellDialog";
-
-function trimDecimal(n: number, dp: number) {
-  // Floor to dp decimals for user-entered amounts (server re-validates exactly).
-  const f = Math.floor(n * 10 ** dp) / 10 ** dp;
-  return f.toFixed(dp).replace(/\.?0+$/, "");
-}
 
 export default function TradePanel({ stock, holding, portfolio }: { stock: Stock; holding: Holding | null; portfolio: PortfolioSummary | undefined }) {
   const [amount, setAmount] = useState("");
@@ -40,51 +35,54 @@ export default function TradePanel({ stock, holding, portfolio }: { stock: Stock
     return <div className="card text-sm text-slate-500">This one can't be bought right now.</div>;
   }
 
+  // The most this order may be: the money you have, and the per-company limit (in rupees, not a percentage).
+  const cap = Math.max(0, (Number(portfolio?.total_value_points ?? 0) * TRADING_RULES.maxPositionPercent) / 100 - Number(holding?.market_value_points ?? 0));
+  const most = Math.floor(Math.min(cap, available));
   const amt = Number(amount);
   const estQty = priceInr > 0 && amt > 0 ? amt / priceInr : 0;
-  const buyInvalid = !(amt > 0) || amt > available || estQty <= 0 || fxMissing || (flagged && !confirmed);
+  const buyInvalid = !(amt > 0) || amt > available || amt > most || estQty <= 0 || fxMissing || (flagged && !confirmed);
 
   return (
     <div className="card space-y-4">
       <div>
         <h2 className="text-lg">Buy {stock.symbol}</h2>
-        <p className="text-sm text-slate-500">
-          1 share costs <b className="text-slate-700">{money(price, stock.currency)}</b>
-          {foreign && !fxMissing && <> (≈ <b className="text-slate-700">{inr(priceInr)}</b> at {Number(stock.fx?.rate)} ₹/{stock.currency === "USD" ? "$" : stock.currency})</>}
-          {" "}({date(stock.quote.snapshot_date)} price). You can buy part of a share too.
+        <p className="text-sm text-slate-600">
+          1 share costs <b>{fmtAmount(price, stock.currency)}</b>
+          {foreign && !fxMissing && <>, which is about <b>{fmtAmount(priceInr)}</b> in rupees</>}.
+          {" "}This is the price from {date(stock.quote.snapshot_date)}. You can buy part of a share.
         </p>
       </div>
 
       {bought ? (
         <div className="space-y-3 rounded-2xl bg-emerald-50 p-4 text-center">
-          <p className="font-extrabold text-emerald-800">Bought {qty(bought.transaction.quantity)} {stock.symbol} share{Number(bought.transaction.quantity) === 1 ? "" : "s"}</p>
-          <p className="text-sm text-emerald-800">Spent {inr(bought.transaction.total_points)}. Balance left: {inr(bought.portfolio.available_points)}.</p>
+          <p className="font-extrabold text-emerald-800">You bought {sharesWords(bought.transaction.quantity)} of {stock.symbol}</p>
+          <p className="text-sm text-emerald-800">You spent {fmtAmount(bought.transaction.total_points)}. You now have {fmtAmount(bought.portfolio.available_points)} left to use.</p>
           <button className="btn-secondary w-full" onClick={() => setBought(null)}>Buy more</button>
         </div>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); buy.mutate(); }}>
-          <label className="label" htmlFor="amt">Amount to invest (₹)</label>
-          <input id="amt" className="input tabular-nums text-base" inputMode="decimal" placeholder="e.g. 5000" value={amount}
+          <label className="label" htmlFor="amt">How many rupees do you want to spend?</label>
+          <input id="amt" className="input tabular-nums text-base" inputMode="decimal" placeholder="For example 5000" value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} />
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {[1000, 5000, 10000].map((v) => (
-              <button type="button" key={v} className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setAmount(String(Math.min(v, available)))}>{inr(v, 0)}</button>
+            {[1000, 5000, 10000].filter((v) => v <= most).map((v) => (
+              <button type="button" key={v} className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setAmount(String(v))}>{fmtAmount(v)}</button>
             ))}
-            {[0.25, 0.5, 1].map((f) => (
-              <button type="button" key={f} className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setAmount(trimDecimal(available * f, 2))}>{f === 1 ? "All" : `${f * 100}%`}</button>
-            ))}
+            {most > 0 && <button type="button" className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setAmount(String(most))}>The most I can ({fmtAmount(most)})</button>}
           </div>
           <dl className="mt-4 space-y-1.5 rounded-2xl bg-slate-50 p-3 text-sm">
-            <div className="flex justify-between"><dt className="text-slate-500">Your balance</dt><dd className="tabular-nums">{inr(available)}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-500">Shares you'll get</dt><dd className="font-bold tabular-nums">{estQty ? qty(estQty) : "—"}</dd></div>
+            <div className="flex justify-between"><dt className="text-slate-500">Money you can use</dt><dd className="tabular-nums">{fmtAmount(available)}</dd></div>
+            <div className="flex justify-between"><dt className="text-slate-500">Most you can put in {stock.symbol}</dt><dd className="tabular-nums">{fmtAmount(most)}</dd></div>
+            <div className="flex justify-between"><dt className="text-slate-500">You would get</dt><dd className="font-bold">{estQty ? sharesWords(estQty) : "—"}</dd></div>
           </dl>
-          <p className="mt-2 text-xs text-slate-500">Limit: up to {TRADING_RULES.maxPositionPercent}% of your portfolio's total value in one stock.</p>
-          {amt > available && <p className="mt-2 text-sm text-rose-600">That's more than your balance.</p>}
-          {fxMissing && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Buying {stock.symbol} is paused: the {stock.currency} to ₹ exchange rate isn't available right now, so its price can't be converted. Please try again later.</p>}
+          <p className="mt-2 text-xs text-slate-500">To keep things safe, you can put at most {fractionWords(TRADING_RULES.maxPositionPercent)} of everything you have into one company.</p>
+          {amt > available && <p className="mt-2 text-sm text-rose-700">That is more money than you have.</p>}
+          {amt <= available && amt > most && most >= 0 && <p className="mt-2 text-sm text-rose-700">That is more than you can put into one company. The most is {fmtAmount(most)}.</p>}
+          {fxMissing && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">You can't buy {stock.symbol} right now. We need today's dollar to rupee rate to work out the price in rupees, and we don't have it. Please try again later.</p>}
           {flagged && (
             <label className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-              <span>Price may be unreliable: {stock.symbol} moved {Number(stock.quote.change_percent).toFixed(2)}% on its last trading day. It could be a real move, a split or bad data. I still want to trade it.</span>
+              <span>Take care: the price of {stock.symbol} changed by a very big amount on its last trading day. This could be real, or the data could be wrong. Tick this box if you still want to buy.</span>
             </label>
           )}
           {buy.error && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{(buy.error as Error).message}</p>}
@@ -94,15 +92,15 @@ export default function TradePanel({ stock, holding, portfolio }: { stock: Stock
 
       {holding && (
         <div className="border-t border-slate-200 pt-4">
-          <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="text-slate-500">You own {qty(holding.quantity)} shares</span>
-            <span className={`font-bold ${tone(holding.unrealized_pnl_points)}`}>{signedInr(holding.unrealized_pnl_points)} so far</span>
+          <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+            <span className="text-slate-500">You have {sharesWords(holding.quantity)}</span>
+            <span className={`font-bold ${toneOf(gainDirection(holding.unrealized_pnl_points))}`}>{aheadBehind(holding.unrealized_pnl_points, "")}</span>
           </div>
-          <button className="btn-danger w-full" onClick={() => setSelling(holding)}>Sell {stock.symbol}…</button>
+          <button className="btn-danger w-full" onClick={() => setSelling(holding)}>Sell {stock.symbol}</button>
         </div>
       )}
       {selling && portfolio && <SellDialog holding={selling} available={portfolio.available_points} flagged={flagged} onClose={() => setSelling(null)} />}
-      <p className="text-xs text-slate-500">Orders use the latest daily price. Simulation only, no real money.</p>
+      <p className="text-xs text-slate-500">You buy at the latest price we have. This is practice: no real money.</p>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import type {
   PricePoint, Stock, StockHistory, TokenResponse, Transaction, User,
 } from "./types";
 import { TRADING_RULES, closeTimeUtc, isUnusualMove } from "./tradingConfig";
+import { fractionWords } from "./plain";
 
 // ------------------------------------------------------------------ fixed point (scale 1e8)
 const S = 100_000_000n;
@@ -85,13 +86,13 @@ async function fxFor(currency: string | null | undefined): Promise<Fx | null> {
 async function requireFx(s: Stock): Promise<Fx> {
   const fx = await fxFor(s.currency);
   if (!fx) {
-    throw new ApiError(409, `Trading ${s.symbol} is paused: the ${s.currency} to ${BASE} exchange rate isn't available right now, so its ${s.currency} price can't be converted to your ${BASE} balance. Please try again later.`);
+    throw new ApiError(409, `You can't buy or sell ${s.symbol} right now. Its price is in ${s.currency === "USD" ? "dollars" : s.currency}, and we don't have today's rate to change it into rupees. Please try again later.`);
   }
   return fx;
 }
 /** Native price (1e-8 units) converted to the balance currency. */
 const toBase = (native: bigint, fx: Fx) => roundDiv(native * fx.rate, S);
-const money = (u: bigint) => `₹${Number(fmt(u, 2)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (u: bigint) => { const n = Number(fmt(u, 2)); const dp = n >= 100 ? 0 : 2; return `₹${n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`; };
 
 /** When the stock's latest price was set: that day's close in the exchange's time zone. */
 const CURRENCY_TZ: Record<string, string> = {
@@ -137,7 +138,7 @@ function load<T>(key: string, fallback: T): T {
 }
 function save(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); }
-  catch { throw new ApiError(500, "Your browser blocked local storage, so the simulator can't save your portfolio."); }
+  catch { throw new ApiError(500, "Your browser is blocking storage, so the app can't save your shares."); }
 }
 const users = () => load<Record<string, LUser>>(USERS_KEY, {});
 const nowIso = () => new Date().toISOString();
@@ -348,7 +349,7 @@ async function orderResult(d: LData, p: LPortfolio, t: LTxn): Promise<OrderResul
 
 function checkUnusual(s: Stock, confirmed: boolean | undefined) {
   if (isUnusualMove(s.quote.change_percent) && !confirmed) {
-    throw new ApiError(409, `${s.symbol} moved ${Number(s.quote.change_percent).toFixed(2)}% on its last trading day, more than ${TRADING_RULES.unusualMovePercent}%. This price may be unreliable. Confirm that you want to trade it anyway.`);
+    throw new ApiError(409, `The price of ${s.symbol} changed by a very big amount on its last trading day, so it may be wrong. Tick the box to say you still want to go ahead.`);
   }
 }
 
@@ -364,8 +365,8 @@ function priceRecord(s: Stock, price: bigint, priceBase: bigint, fx: Fx) {
 async function buy(body: { stock_id: number; amount_points?: string; quantity?: string; confirm_unusual?: boolean }): Promise<OrderResult> {
   const { d, p, commit } = await syncData();
   const s = await stockById(body.stock_id);
-  if (!s.is_active) throw new ApiError(400, `${s.symbol} is not currently tradable`);
-  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available yet for ${s.symbol}`);
+  if (!s.is_active) throw new ApiError(400, `${s.symbol} can't be bought right now`);
+  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `There is no price for ${s.symbol} yet`);
   if ((body.amount_points === undefined) === (body.quantity === undefined)) throw new ApiError(422, "Provide exactly one of amount_points or quantity");
   const fx = await requireFx(s);
   checkUnusual(s, body.confirm_unusual);
@@ -377,7 +378,7 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
   if (body.amount_points !== undefined) {
     if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
     const budget = q4(parse(body.amount_points)) - COMMISSION;
-    if (budget <= 0n) throw new ApiError(422, "Investment amount must be greater than 0");
+    if (budget <= 0n) throw new ApiError(422, "Please type an amount more than ₹0");
     qty = (budget * S) / priceBase; // floor to 1e-8 of a share
     total = budget + COMMISSION; // an amount order spends exactly that amount
   } else {
@@ -385,9 +386,9 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
     qty = parse(body.quantity!);
     total = mulQ4(qty, priceBase) + COMMISSION;
   }
-  if (qty <= 0n) throw new ApiError(422, "Amount is too small to buy any part of a share at the current price");
+  if (qty <= 0n) throw new ApiError(422, "That amount is too small to buy any part of a share");
   const cash = parse(p.current);
-  if (total > cash) throw new ApiError(422, `Not enough balance: this order needs ${money(total)} but your balance is ${money(cash)}`);
+  if (total > cash) throw new ApiError(422, `You don't have enough money. This needs ${money(total)}, and you have ${money(cash)}.`);
 
   // Position limit: what you already hold in this stock plus this order, against total portfolio value.
   const key = keyOf(s);
@@ -398,9 +399,9 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
   if (held + total > cap) {
     const room = cap - held > 0n ? cap - held : 0n;
     throw new ApiError(422,
-      `Limit reached: at most ${TRADING_RULES.maxPositionPercent}% of your portfolio (${money(cap)}) can be in one stock. ` +
-      (held > 0n ? `You already hold ${money(held)} of ${s.symbol}, so you` : "You") +
-      (room > 0n ? ` can buy up to ${money(room)} more of ${s.symbol}.` : ` can't buy more ${s.symbol} right now.`));
+      `That is too much for one company. You can put at most ${money(cap)} into one company (${fractionWords(TRADING_RULES.maxPositionPercent)} of everything you have). ` +
+      (held > 0n ? `You already have ${money(held)} in ${s.symbol}, so you` : "You") +
+      (room > 0n ? ` can spend up to ${money(room)} more on ${s.symbol}.` : ` can't buy more ${s.symbol} right now.`));
   }
 
   let h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
@@ -426,8 +427,8 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
   const key = keyOf(s);
   const h = d.holdings.find((x) => x.portfolio_id === p.id && x.key === key);
   const owned = h ? parse(h.qty) : ZERO;
-  if (!h || owned <= 0n) throw new ApiError(422, `You do not own any ${s.symbol}`);
-  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `No end-of-day price is available for ${s.symbol}`);
+  if (!h || owned <= 0n) throw new ApiError(422, `You don't have any ${s.symbol} shares`);
+  if (!s.quote.latest_close || !s.quote.snapshot_date) throw new ApiError(409, `There is no price for ${s.symbol} yet`);
   const given = [body.quantity !== undefined, body.amount_points !== undefined, !!body.sell_all].filter(Boolean).length;
   if (given !== 1) throw new ApiError(422, "Provide exactly one of quantity, amount_points or sell_all");
   const fx = await requireFx(s);
@@ -439,17 +440,17 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
   else if (body.amount_points !== undefined) {
     if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
     const amount = q4(parse(body.amount_points));
-    if (amount <= 0n) throw new ApiError(422, "Amount must be greater than 0");
+    if (amount <= 0n) throw new ApiError(422, "Please type an amount more than ₹0");
     qty = ((amount + COMMISSION) * S) / priceBase;
-    if (qty > owned) throw new ApiError(422, `You can sell at most ${money(mulQ4(owned, priceBase))} of ${s.symbol} (all ${fmt(owned, 8).replace(/\.?0+$/, "")} shares you own)`);
+    if (qty > owned) throw new ApiError(422, `Your ${s.symbol} shares are only worth ${money(mulQ4(owned, priceBase))}`);
     proceeds = amount;
   } else {
     if (decimals(body.quantity!) > 8) throw new ApiError(422, "Quantity: at most 8 decimal places");
     qty = parse(body.quantity!);
     proceeds = mulQ4(qty, priceBase) - COMMISSION;
   }
-  if (qty <= 0n) throw new ApiError(422, "Quantity must be greater than 0");
-  if (qty > owned) throw new ApiError(422, `You can't sell ${fmt(qty, 8).replace(/\.?0+$/, "")} shares: you own ${h.qty.replace(/\.?0+$/, "")}`);
+  if (qty <= 0n) throw new ApiError(422, "Please choose how much to sell");
+  if (qty > owned) throw new ApiError(422, `That is more ${s.symbol} than you have`);
   const realized = proceeds - mulQ4(qty, parse(h.avg));
   const remaining = owned - qty;
   if (remaining === 0n) d.holdings = d.holdings.filter((x) => x !== h);
@@ -501,11 +502,11 @@ export const staticApi = {
   // address, which still works in the same field. Nothing leaves the device.
   register: async (email: string, password: string, display_name: string): Promise<TokenResponse> => {
     email = email.trim().toLowerCase();
-    if (email.length < 2 || email.length > 40) throw new ApiError(422, "Pick a nickname with 2 to 40 letters");
-    if (password.length < 4) throw new ApiError(422, "Your secret password needs at least 4 characters");
+    if (email.length < 2 || email.length > 40) throw new ApiError(422, "Please choose a username with 2 to 40 letters");
+    if (password.length < 4) throw new ApiError(422, "Your password needs at least 4 letters or numbers");
     if (!display_name.trim()) display_name = email;
     const all = users();
-    if (Object.values(all).some((u) => u.email === email)) throw new ApiError(409, "That nickname is already taken on this device — try another one, or log in");
+    if (Object.values(all).some((u) => u.email === email)) throw new ApiError(409, "That username is already used on this device. Try another one, or log in.");
     const { salt, hash } = await hashPassword(password);
     const u: LUser = { id: crypto.randomUUID(), email, display_name: display_name.trim(), salt, hash, created_at: nowIso() };
     all[u.id] = u;
@@ -517,7 +518,7 @@ export const staticApi = {
   login: async (email: string, password: string): Promise<TokenResponse> => {
     const u = Object.values(users()).find((x) => x.email === email.trim().toLowerCase());
     if (!u || (await hashPassword(password, u.salt)).hash !== u.hash) {
-      throw new ApiError(401, "Nickname or password doesn't match. Profiles are saved on each device — if you made yours somewhere else, make a new one here.");
+      throw new ApiError(401, "The username or password is not right. Profiles are saved on each device, so if you made yours on another device, make a new one here.");
     }
     return { access_token: u.id, token_type: "bearer", expires_in: 0, user: toUser(u) };
   },
@@ -586,7 +587,7 @@ export const staticApi = {
           const part = (t: string) => now.find((x) => x.type === t)?.value ?? "";
           const today = `${part("year")}-${part("month")}-${part("day")}`;
           const nowM = Number(part("hour")) * 60 + Number(part("minute"));
-          note = today === f.d && nowM < session[1] ? `Market open. Prices so far, up to ${hm(lastM)}.` : `The market closed early at ${hm(lastM)} that day.`;
+          note = today === f.d && nowM < session[1] ? `The market is open now. These are the prices so far, up to ${hm(lastM)}.` : `The market closed early that day, at ${hm(lastM)}.`;
         }
         return { stock_id: s.id, range, source: "yahoo_intraday", points: pts, session, note, prev_close: prev ?? null };
       } catch { /* fall back to the last two daily closes */ }

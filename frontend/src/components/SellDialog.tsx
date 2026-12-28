@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type { Holding, OrderResult } from "../lib/types";
-import { date, inr, money, percent, qty, signedInr, tone } from "../lib/format";
+import { date } from "../lib/format";
+import { aheadBehind, amount, gainDirection, sharesWords, toneOf } from "../lib/plain";
 import { isUnusualMove } from "../lib/tradingConfig";
 import Confetti from "./Confetti";
 
@@ -25,17 +26,18 @@ function SaleReceipt({ result, holding, onClose }: { result: OrderResult; holdin
         </svg>
       </div>
       <div>
-        <h2 id="sell-title" className="text-2xl">{kind === "win" ? "Congratulations!" : "Sale complete"}</h2>
-        {kind === "win" && <p className="mt-1 text-lg font-extrabold text-emerald-600">You made a profit of {inr(profit)}</p>}
-        {kind === "loss" && <p className="mt-1 font-bold text-rose-600">Loss on this sale: {inr(-profit)}</p>}
+        <h2 id="sell-title" className="text-2xl">{kind === "win" ? "Well done!" : "Sold"}</h2>
+        {kind === "win" && <p className="mt-1 text-lg font-extrabold text-emerald-700">You got back {amount(profit)} more than you paid</p>}
+        {kind === "loss" && <p className="mt-1 font-bold text-rose-700">You got back {amount(-profit)} less than you paid</p>}
+        {kind === "even" && <p className="mt-1 font-bold text-slate-600">You got back about what you paid</p>}
         <p className="mt-1 text-sm text-slate-500">
-          Sold {qty(sold)} {holding.symbol} share{sold === 1 ? "" : "s"} at {money(t.price_points_per_share, t.currency ?? "INR")}{t.fx_rate ? ` (≈ ${inr(t.price_base)})` : ""} ({date(t.data_date)} price)
+          You sold {sharesWords(sold)} of {holding.symbol}, at the price from {date(t.data_date)}.
         </p>
       </div>
       <dl className="space-y-1.5 rounded-2xl border border-slate-200 p-3 text-left text-sm">
-        <div className="flex justify-between"><dt className="text-slate-500">Amount received</dt><dd className="font-extrabold tabular-nums text-emerald-600">+{inr(got)}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-500">Balance before</dt><dd className="tabular-nums">{inr(after - got)}</dd></div>
-        <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="font-bold">Balance now</dt><dd className="font-extrabold tabular-nums">{inr(after)}</dd></div>
+        <div className="flex justify-between"><dt className="text-slate-500">Money you got</dt><dd className="font-extrabold tabular-nums text-emerald-700">{amount(got)}</dd></div>
+        <div className="flex justify-between"><dt className="text-slate-500">Money you had before</dt><dd className="tabular-nums">{amount(after - got)}</dd></div>
+        <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="font-bold">Money you have now</dt><dd className="font-extrabold tabular-nums">{amount(after)}</dd></div>
       </dl>
       <button className="btn-primary w-full py-2.5 text-base" onClick={onClose}>Done</button>
     </div>
@@ -67,17 +69,23 @@ export default function SellDialog({ holding, available, flagged, onClose }: { h
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Either a part of what you own (all, half, a quarter) or a number of rupees you want back.
+  const worth = owned * price;
   const all = custom === "" && share === 1;
-  const sellQty = custom !== "" ? Number(custom) : share === 1 ? owned : Number(floorTo(owned * share, 8));
-  const proceeds = sellQty * price;
-  const clean = (x: number) => (Math.abs(x) < 0.005 ? 0 : x); // hide float noise like "-0.00"
-  const pnl = clean(sellQty * (price - avg));
+  const wanted = Number(custom);
+  const sellQty = custom !== "" ? (price ? wanted / price : 0) : share === 1 ? owned : Number(floorTo(owned * share, 8));
+  const proceeds = custom !== "" ? wanted : sellQty * price;
+  const pnl = sellQty * (price - avg);
   const unusual = flagged ?? isUnusualMove(holding.change_percent);
-  const invalid = !(sellQty > 0) || sellQty > owned + 1e-9 || !price || fxMissing || (unusual && !confirmed);
+  const tooMuch = custom !== "" && wanted > Math.floor(worth * 100) / 100;
+  const invalid = !(sellQty > 0) || tooMuch || !price || fxMissing || (unusual && !confirmed);
 
   const sell = useMutation({
     mutationFn: () =>
-      api.sell({ ...(all ? { sell_all: true } : { quantity: floorTo(sellQty, 8) }), stock_id: holding.stock_id, confirm_unusual: unusual ? confirmed : undefined }),
+      api.sell({
+        ...(all ? { sell_all: true } : custom !== "" ? { amount_points: floorTo(wanted, 2) } : { quantity: floorTo(sellQty, 8) }),
+        stock_id: holding.stock_id, confirm_unusual: unusual ? confirmed : undefined,
+      }),
     onSuccess: (r) => { setResult(r); qc.invalidateQueries(); },
   });
 
@@ -107,48 +115,49 @@ export default function SellDialog({ holding, available, flagged, onClose }: { h
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-xl bg-slate-50 p-2.5"><div className="text-xs text-slate-500">You own</div><div className="font-bold tabular-nums">{qty(owned)} shares</div><div className="text-xs text-slate-500">paid {inr(avg)} each</div></div>
-              <div className="rounded-xl bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Price now ({date(holding.price_date)})</div><div className="font-bold tabular-nums">{money(holding.latest_close, holding.currency ?? "INR")}</div>{foreign && <div className="text-xs text-slate-500">{fxMissing ? "rate unavailable" : `≈ ${inr(price)}`}</div>}<div className={`text-xs font-bold ${tone(price - avg)}`}>{price >= avg ? "▲" : "▼"} {inr(Math.abs(price - avg))} per share</div></div>
+              <div className="rounded-xl bg-slate-50 p-2.5"><div className="text-xs text-slate-500">You have</div><div className="font-bold">{sharesWords(owned)}</div><div className="text-xs text-slate-500">You paid {amount(holding.cost_basis_points)}</div></div>
+              <div className="rounded-xl bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Worth now ({date(holding.price_date)} price)</div><div className="font-bold tabular-nums">{fxMissing ? "—" : amount(worth)}</div>
+                <div className={`text-xs font-bold ${toneOf(gainDirection(worth - Number(holding.cost_basis_points)))}`}>{fxMissing ? "" : aheadBehind(worth - Number(holding.cost_basis_points), "You are")}</div></div>
             </div>
 
             <div>
-              <div className="label">How many shares do you want to sell?</div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[0.25, 0.5, 0.75, 1].map((f) => (
-                  <button key={f} type="button"
+              <div className="label">How much do you want to sell?</div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[[1, "All of it"], [0.5, "Half"], [0.25, "A quarter"]].map(([f, label]) => (
+                  <button key={label} type="button"
                     className={`rounded-lg border px-2 py-2 text-sm font-medium ${custom === "" && share === f ? "border-rose-500 bg-rose-50 text-rose-700" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}
-                    onClick={() => { setShare(f); setCustom(""); }}>
-                    {f === 1 ? "All" : `${f * 100}%`}
+                    onClick={() => { setShare(f as number); setCustom(""); }}>
+                    {label}
                   </button>
                 ))}
               </div>
-              <label className="mt-3 block text-xs text-slate-500" htmlFor="sell-qty">or enter a number of shares</label>
-              <input id="sell-qty" className="input mt-1 tabular-nums" inputMode="decimal" placeholder={`up to ${qty(owned)}`} value={custom}
+              <label className="mt-3 block text-xs text-slate-500" htmlFor="sell-amt">or type how many rupees you want to get back</label>
+              <input id="sell-amt" className="input mt-1 tabular-nums" inputMode="decimal" placeholder={`up to ${amount(worth)}`} value={custom}
                 onChange={(e) => setCustom(e.target.value.replace(/[^0-9.]/g, ""))} />
-              {sellQty > owned + 1e-9 && <p className="mt-1 text-sm text-rose-600">You only own {qty(owned)}.</p>}
+              {tooMuch && <p className="mt-1 text-sm text-rose-700">Your shares are only worth {amount(worth)}.</p>}
             </div>
 
             <dl className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-500">Selling</dt><dd className="tabular-nums">{sellQty > 0 ? qty(sellQty) : "—"} shares</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">You receive</dt><dd className="text-base font-semibold tabular-nums text-emerald-600">{proceeds > 0 ? `+${inr(proceeds)}` : "—"}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">{pnl >= 0 ? "Your profit" : "Your loss"}</dt>
-                <dd className={`tabular-nums ${tone(pnl)}`}>{sellQty > 0 ? `${signedInr(pnl)} (${percent(avg ? clean(((price - avg) / avg) * 100) : null)})` : "—"}</dd></div>
-              <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="text-slate-500">Balance after</dt>
-                <dd className="tabular-nums">{proceeds > 0 ? inr(Number(available) + proceeds) : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">You sell</dt><dd>{sellQty > 0 ? (all ? `all ${sharesWords(owned)}` : sharesWords(sellQty)) : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">You get</dt><dd className="text-base font-semibold tabular-nums text-emerald-700">{proceeds > 0 ? amount(proceeds) : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Compared with what you paid</dt>
+                <dd className={toneOf(gainDirection(pnl))}>{sellQty > 0 ? (Math.abs(pnl) < 1 ? "About the same" : `${amount(pnl)} ${pnl > 0 ? "more" : "less"}`) : "—"}</dd></div>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5"><dt className="text-slate-500">Money you will have</dt>
+                <dd className="tabular-nums">{proceeds > 0 ? amount(Number(available) + proceeds) : "—"}</dd></div>
             </dl>
 
-            {fxMissing && <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Selling is paused: the {holding.currency} to ₹ exchange rate isn't available right now. Please try again later.</div>}
+            {fxMissing && <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">You can't sell this right now. We need today's dollar to rupee rate, and we don't have it. Please try again later.</div>}
             {unusual && (
               <label className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 <input type="checkbox" className="mt-0.5" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                <span>Price may be unreliable: it moved more than usual on the last trading day. I still want to sell at this price.</span>
+                <span>Take care: this price changed by a very big amount on the last trading day. It could be real, or the data could be wrong. Tick this box if you still want to sell.</span>
               </label>
             )}
             {sell.error && <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{(sell.error as Error).message}</div>}
             <button className="btn-danger w-full py-2.5" disabled={invalid || sell.isPending} onClick={() => sell.mutate()}>
-              {sell.isPending ? "Selling…" : proceeds > 0 ? `Sell for ${inr(proceeds)}` : "Sell"}
+              {sell.isPending ? "Selling…" : proceeds > 0 ? `Sell and get ${amount(proceeds)}` : "Sell"}
             </button>
-            <p className="text-center text-xs text-slate-500">Sold at the latest daily price. Simulation only, no real money.</p>
+            <p className="text-center text-xs text-slate-500">You sell at the latest price we have. This is practice: no real money.</p>
           </div>
         )}
       </div>

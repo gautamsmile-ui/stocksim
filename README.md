@@ -1,12 +1,16 @@
-# Papertrade — stock market simulator
+# Plain Stocks — practice investing, in plain words
 
-A stock market simulator for children. Players start with a **virtual balance of 100,000** and invest in real
-**Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies and **market indexes** (NIFTY 50, SENSEX, S&P 500, NASDAQ,
-KOSPI and more) at **real prices**, and see a congratulations screen when they sell for a profit.
-Amounts are shown as plain numbers, with no currency or unit, and the in-app Disclaimer page explains the rules.
+A stock market practice app for people who find numbers hard, including people with **dyscalculia**.
+Players start with **₹100,000 of pretend money** and buy real **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies
+and **market indexes** at **real prices**. U.S. prices are converted to rupees at the latest exchange rate.
+
+The app avoids percentages and +/− signs everywhere. Changes are described in words ("Went up a little",
+"about twice as much", "₹4 more for every ₹100"), money is rounded to whole rupees, and share counts are
+shown as "about 8 shares" or "part of 1 share". The font is plain Verdana. The exact numbers are still
+stored and used for every calculation; only the wording on screen changes (see `frontend/src/lib/plain.ts`).
+
 Runs on the web and as an **Android app** (see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.
-Prices are **end-of-day closes** (plus 5-minute prices for the latest day), refreshed every trading day. It's a
-simulation: there are no payments, no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
+It's a simulation: there are no payments, no brokerage, no KYC, no real trading and no withdrawals. **Not real money.**
 
 (The code, package and repository names still say `stocksim`, the project's original name.)
 

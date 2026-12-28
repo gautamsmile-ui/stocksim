@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PricePoint } from "../lib/types";
-import { date, money, points } from "../lib/format";
+import { date } from "../lib/format";
+import { amount } from "../lib/plain";
 import { chartColors, useTheme } from "../lib/theme";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -44,16 +45,16 @@ export default function PriceChart({ data, intraday = false, session = null, pre
           {intraday
             ? <XAxis dataKey="m" type="number" domain={[lo, hi]} ticks={hourTicks} tickFormatter={hm} tick={{ fontSize: 11, fill: c.axis }} tickLine={false} axisLine={false} />
             : <XAxis dataKey="d" tickFormatter={tick} tick={{ fontSize: 11, fill: c.axis }} minTickGap={40} tickLine={false} axisLine={false} />}
-          <YAxis domain={prevClose != null ? [yMin - pad, yMax + pad] : ["auto", "auto"]} tick={{ fontSize: 11, fill: c.axis }} width={64} tickFormatter={(v: number) => points(v, 0)} tickLine={false} axisLine={false} />
+          <YAxis domain={prevClose != null ? [yMin - pad, yMax + pad] : ["auto", "auto"]} tick={{ fontSize: 11, fill: c.axis }} width={64} tickFormatter={(v: number) => amount(Math.round(v), currency)} tickLine={false} axisLine={false} />
           <Tooltip
-            formatter={(v: number) => [money(v, currency), "Price"]}
+            formatter={(v: number) => [amount(v, currency), "Price of 1 share"]}
             labelFormatter={(l: string | number) => (intraday ? `${date(day)}, ${hm(Number(l))}` : date(String(l)))}
             contentStyle={{ borderRadius: 8, border: `1px solid ${c.tooltipBorder}`, background: c.tooltipBg, color: c.text, fontSize: 12 }}
             labelStyle={{ color: c.text }}
           />
           {prevClose != null && (
             <ReferenceLine y={prevClose} stroke={c.axis} strokeDasharray="4 4" ifOverflow="extendDomain"
-              label={{ value: `Previous close ${money(prevClose, currency)}`, position: "insideBottomLeft", fontSize: 11, fill: c.axis }} />
+              label={{ value: `Day before: ${amount(prevClose, currency)}`, position: "insideBottomLeft", fontSize: 11, fill: c.axis }} />
           )}
           <Area type="linear" dataKey="close" stroke={color} strokeWidth={2} fill="url(#fill)" dot={false} isAnimationActive={false} />
         </AreaChart>

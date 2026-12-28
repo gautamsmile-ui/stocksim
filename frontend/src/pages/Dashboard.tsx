@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Stock } from "../lib/types";
-import { date, dateTime, inr, money, percent, signedInr, stockPath, tone } from "../lib/format";
+import { date, dateTime, stockPath } from "../lib/format";
+import { aheadBehind, amount, gainDirection, sinceStart, toneOf } from "../lib/plain";
 import { isUnusualMove } from "../lib/tradingConfig";
 import { Change, Empty, ErrorBox, ExchangeBadge, Spinner, StatCard, UnreliableBadge } from "../components/ui";
 import TransactionsTable from "../components/TransactionsTable";
@@ -22,7 +23,7 @@ function Movers({ title, items }: { title: string; items: Stock[] }) {
                   <div className="truncate text-xs text-slate-500">{s.company_name}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm tabular-nums">{money(s.quote.latest_close, s.currency)}</div>
+                  <div className="text-sm tabular-nums">{amount(s.quote.latest_close, s.currency)}</div>
                   <Change pct={s.quote.change_percent} className="text-xs" />
                 </div>
               </Link>
@@ -47,46 +48,45 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl">Hi, {user?.display_name}</h1>
+        <h1 className="text-2xl sm:text-3xl">Hello, {user?.display_name}</h1>
         <p className="text-slate-500">
-          {data.market_status.markets.filter((m) => m.market !== "INDEX").map((m) => `${m.market === "IN" ? "India" : "U.S."}: closing prices of ${date(m.latest_trade_date)}`).join(" · ")}
-          {data.market_status.generated_at && ` · last updated ${dateTime(data.market_status.generated_at)}`}
+          {data.market_status.markets.filter((m) => m.market !== "INDEX").map((m) => `${m.market === "IN" ? "India" : "USA"}: prices from ${date(m.latest_trade_date)}`).join(" · ")}
+          {data.market_status.generated_at && ` · checked ${dateTime(data.market_status.generated_at)}`}
         </p>
       </div>
 
       <div className="card">
-        <div className="text-sm font-bold text-slate-500">Total value (balance + stocks)</div>
-        <div className="text-3xl font-extrabold tabular-nums sm:text-4xl">{inr(p.total_value_points, 0)}</div>
-        <div className={`font-bold ${tone(gain)}`}>
-          {gain === 0 ? `Starting balance: ${inr(p.starting_points, 0)}`
-            : `${signedInr(p.total_return_points, 0)} (${percent(p.total_return_percent)}) since you started`}
+        <div className="text-sm font-bold text-slate-500">Everything together (your money and your shares)</div>
+        <div className="text-3xl font-extrabold tabular-nums sm:text-4xl">{amount(p.total_value_points)}</div>
+        <div className={`font-bold ${toneOf(gainDirection(gain))}`}>
+          {Math.abs(gain) < 1 ? `You started with ${amount(p.starting_points)}` : `${sinceStart(p.total_return_points)} with ${amount(p.starting_points)}`}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Balance" value={inr(p.available_points, 0)} sub="available to invest" />
-        <StatCard label="In stocks" value={inr(p.holdings_value_points, 0)} sub={`you paid ${inr(p.invested_points, 0)}`} />
-        <StatCard label="Profit if sold today" value={<span className={tone(p.unrealized_pnl_points)}>{signedInr(p.unrealized_pnl_points, 0)}</span>}
-          hint="Current value of your stocks minus what you paid" />
-        <StatCard label="Profit from sales" value={<span className={tone(p.realized_pnl_points)}>{signedInr(p.realized_pnl_points, 0)}</span>}
-          hint="Profit or loss from stocks you have sold" />
+        <StatCard label="Money you can use" value={amount(p.available_points)} sub="to buy shares" />
+        <StatCard label="Money in shares" value={amount(p.holdings_value_points)} sub={`You paid ${amount(p.invested_points)}`} />
+        <StatCard label="If you sold your shares now" value={<span className={toneOf(gainDirection(p.unrealized_pnl_points))}>{aheadBehind(p.unrealized_pnl_points)}</span>}
+          hint="What your shares are worth now, compared with what you paid" />
+        <StatCard label="Shares you already sold" value={<span className={toneOf(gainDirection(p.realized_pnl_points))}>{aheadBehind(p.realized_pnl_points)}</span>}
+          hint="What you got for shares you sold, compared with what you paid" />
       </div>
 
       {simulated.length > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          A few {simulated.map((m) => (m.market === "IN" ? "Indian stocks" : m.market === "INDEX" ? "indexes" : "U.S. stocks")).join(" and ")} use
-          practice prices (marked "Practice price") because real prices weren't available for them.
+          A few {simulated.map((m) => (m.market === "IN" ? "Indian companies" : m.market === "INDEX" ? "indexes" : "U.S. companies")).join(" and ")} use
+          made-up practice prices (marked "Practice price") because we could not get real ones.
         </p>
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Movers title="Biggest gainers, last trading day" items={data.top_gainers} />
-        <Movers title="Biggest losers, last trading day" items={data.top_losers} />
+        <Movers title="Went up the most on the last trading day" items={data.top_gainers} />
+        <Movers title="Went down the most on the last trading day" items={data.top_losers} />
       </div>
 
       <div className="card">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg">Recent activity</h2>
+          <h2 className="text-lg">What you did lately</h2>
           <Link to="/portfolio" className="text-sm font-bold text-brand-700 hover:underline">See all</Link>
         </div>
         <TransactionsTable items={data.recent_transactions} compact />

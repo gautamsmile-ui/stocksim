@@ -2,24 +2,25 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { date, money, stockPath } from "../lib/format";
+import { date, stockPath } from "../lib/format";
+import { amount } from "../lib/plain";
 import { Change, Empty, ErrorBox, ExchangeBadge, Pagination, Spinner, UnreliableBadge } from "../components/ui";
 import { isUnusualMove } from "../lib/tradingConfig";
 import { PICKS } from "../lib/picks";
 
 // Each tab filters on the exchange explicitly so the lists never overlap.
 const MARKETS = [
-  { v: "", label: "Everything", exchange: undefined },
+  { v: "", label: "All", exchange: undefined },
   { v: "IN", label: "India", exchange: "NSE" },
   { v: "US", label: "USA", exchange: undefined },
-  { v: "INDEX", label: "Indexes", exchange: "INDEX" },
+  { v: "INDEX", label: "Indexes (groups)", exchange: "INDEX" },
 ];
 const SORTS = [
-  { v: "symbol", label: "A → Z" },
-  { v: "-change_percent", label: "Biggest gainers (last trading day)" },
-  { v: "change_percent", label: "Biggest losers (last trading day)" },
-  { v: "-price", label: "Price: high to low" },
-  { v: "price", label: "Price: low to high" },
+  { v: "symbol", label: "By name (A to Z)" },
+  { v: "-change_percent", label: "Went up the most" },
+  { v: "change_percent", label: "Went down the most" },
+  { v: "-price", label: "Most expensive first" },
+  { v: "price", label: "Cheapest first" },
 ];
 
 export default function Markets() {
@@ -59,8 +60,8 @@ export default function Markets() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl">Explore</h1>
-        <p className="text-slate-500">Stocks and indexes from India, the U.S. and around the world. Tap one to see its chart.</p>
+        <h1 className="text-2xl">Find shares</h1>
+        <p className="text-slate-500">Companies from India and the USA, and indexes (groups of big companies). Tap one to see more.</p>
       </div>
 
       {!params.get("q") && !market && page === 1 && (
@@ -78,32 +79,32 @@ export default function Markets() {
       )}
 
       <div className="card flex flex-col gap-3 lg:flex-row lg:items-center">
-        <input className="input lg:max-w-xs" placeholder="Search a company, e.g. Apple or Tata…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+        <input className="input lg:max-w-xs" placeholder="Type a company name, for example Apple or Tata" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-sm font-medium">
           {MARKETS.map((m) => (
             <button key={m.v} className={`whitespace-nowrap rounded-md px-3 py-1.5 ${market === m.v ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => update({ market: m.v })}>{m.label}</button>
           ))}
         </div>
-        <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Sector">
-          <option value="">All sectors</option>
+        <select className="input lg:w-48" value={sector} onChange={(e) => update({ sector: e.target.value })} aria-label="Type of business">
+          <option value="">All types of business</option>
           {sectors.data?.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select className="input lg:w-48" value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Sort">
+        <select className="input lg:w-48" value={sort} onChange={(e) => update({ sort: e.target.value })} aria-label="Order">
           {SORTS.map((s) => <option key={s.v} value={s.v}>{s.label}</option>)}
         </select>
         {isFetching && !isLoading && <span className="text-xs text-slate-400">Updating…</span>}
       </div>
 
       <div className="card">
-        {isLoading ? <Spinner /> : error ? <ErrorBox error={error} /> : !data?.items.length ? <Empty>No stocks found. Try a different search.</Empty> : (
+        {isLoading ? <Spinner /> : error ? <ErrorBox error={error} /> : !data?.items.length ? <Empty>Nothing found. Try another name.</Empty> : (
           <>
             <div className="-mx-4 overflow-x-auto sm:mx-0">
               <table className="min-w-full divide-y divide-slate-100">
                 <thead>
                   <tr>
-                    <th className="th">Stock</th><th className="th hidden md:table-cell">Company</th><th className="th hidden lg:table-cell">Sector</th>
-                    <th className="th text-right">Price</th><th className="th text-right">Today</th><th className="th text-right">Today %</th>
-                    <th className="th hidden sm:table-cell">Price date</th>
+                    <th className="th">Short name</th><th className="th hidden md:table-cell">Company</th><th className="th hidden lg:table-cell">Type of business</th>
+                    <th className="th text-right">Price of 1 share</th><th className="th hidden text-right sm:table-cell">Last trading day</th>
+                    <th className="th hidden sm:table-cell">Price from</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -116,10 +117,10 @@ export default function Markets() {
                       <td className="td hidden max-w-xs truncate md:table-cell">{s.company_name}</td>
                       <td className="td hidden text-slate-500 lg:table-cell">{s.sector ?? "—"}</td>
                       <td className="td text-right tabular-nums">
-                        {money(s.quote.latest_close, s.currency)}
+                        {amount(s.quote.latest_close, s.currency)}
+                        <div className="sm:hidden"><Change pct={s.quote.change_percent} className="text-xs" /></div>
                       </td>
-                      <td className="td text-right"><Change points={s.quote.change_points} currency={s.currency} /></td>
-                      <td className="td text-right"><Change pct={s.quote.change_percent} /></td>
+                      <td className="td hidden text-right sm:table-cell"><Change pct={s.quote.change_percent} /></td>
                       <td className="td hidden text-slate-500 sm:table-cell">{date(s.quote.snapshot_date)}</td>
                     </tr>
                   ))}
@@ -127,7 +128,7 @@ export default function Markets() {
               </table>
             </div>
             <div className="mt-2 flex items-center justify-between text-sm text-slate-500">
-              <span>{data.total.toLocaleString()} {market === "INDEX" ? "indexes" : "results"}</span>
+              <span>{data.total.toLocaleString("en-US")} found</span>
               <Pagination page={data.page} pages={data.pages} onChange={(p) => update({ page: String(p) })} />
             </div>
           </>

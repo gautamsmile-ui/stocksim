@@ -5,8 +5,8 @@ import { STATIC_MODE } from "../lib/http";
 import { APP_NAME, START_BALANCE, TAGLINE } from "../lib/brand";
 
 const PERKS = [
-  `Start with a virtual balance of ${START_BALANCE}`,
-  "Real market prices from India, the U.S. and world indexes",
+  `You get ${START_BALANCE} of practice money (one hundred thousand rupees)`,
+  "Real share prices, explained in words instead of percentages",
   "No real money, no payments, no ads",
 ];
 
@@ -53,40 +53,40 @@ export default function Login() {
           <div className="mb-5 flex rounded-xl bg-slate-100 p-1 text-sm font-bold">
             {(["signup", "login"] as const).map((m) => (
               <button key={m} className={`flex-1 rounded-lg py-1.5 ${mode === m ? "bg-surface shadow-sm" : "text-slate-500"}`} onClick={() => { setMode(m); setError(null); }}>
-                {m === "login" ? "I have a profile" : "I'm new here"}
+                {m === "login" ? "I have used this before" : "I am new"}
               </button>
             ))}
           </div>
           <form onSubmit={submit} className="space-y-4">
             {mode === "signup" && (
               <div>
-                <label className="label" htmlFor="name">{STATIC_MODE ? "What should we call you?" : "Display name"}</label>
+                <label className="label" htmlFor="name">{STATIC_MODE ? "Your name (first name is fine)" : "Display name"}</label>
                 <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} required={!STATIC_MODE} maxLength={40}
-                  placeholder={STATIC_MODE ? "e.g. Aarav or Mia" : ""} />
-                {STATIC_MODE && <p className="mt-1 text-xs text-slate-500">A first name or a fun name. Please don't use your full name.</p>}
+                  placeholder={STATIC_MODE ? "For example: Priya" : ""} />
+                {STATIC_MODE && <p className="mt-1 text-xs text-slate-500">This is only shown to you.</p>}
               </div>
             )}
             <div>
-              <label className="label" htmlFor="email">{idLabel}{STATIC_MODE && " (to log in)"}</label>
+              <label className="label" htmlFor="email">{STATIC_MODE ? "Username (you will use this to log in)" : idLabel}</label>
               <input id="email" type={STATIC_MODE ? "text" : "email"} autoComplete="username" autoCapitalize="none" className="input"
-                value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={STATIC_MODE ? "e.g. mia_invests" : ""} />
+                value={email} onChange={(e) => setEmail(e.target.value)} required placeholder={STATIC_MODE ? "For example: priya22" : ""} />
             </div>
             <div>
-              <label className="label" htmlFor="password">{STATIC_MODE ? "Secret password" : "Password"}</label>
+              <label className="label" htmlFor="password">Password</label>
               <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} className="input"
                 value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "signup" ? (STATIC_MODE ? 4 : 8) : 1} />
-              {mode === "signup" && <p className="mt-1 text-xs text-slate-500">{STATIC_MODE ? "At least 4 characters. Keep it secret!" : "At least 8 characters."}</p>}
+              {mode === "signup" && <p className="mt-1 text-xs text-slate-500">{STATIC_MODE ? "At least 4 letters or numbers." : "At least 8 letters or numbers."}</p>}
             </div>
             {error && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
             <button className="btn-primary w-full py-2.5 text-base" disabled={busy}>
-              {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create profile"}
+              {busy ? "Please wait…" : mode === "login" ? "Log in" : "Start"}
             </button>
           </form>
         </div>
         <div className="mt-4 rounded-2xl bg-surface/70 px-4 py-3 text-xs text-slate-600">
-          <b>For parents:</b> {APP_NAME} is a simulator. The balance is virtual: there is no real money, no payments,
-          no ads and no real trading. {STATIC_MODE ? "Profiles are saved only on this device — nothing is sent anywhere. " : ""}
-          <Link to="/disclaimer" className="font-semibold underline underline-offset-2">Read the disclaimer</Link>.
+          <b>Good to know:</b> {APP_NAME} is for practice. The money is not real, nothing can be paid in or taken out,
+          and no real shares are bought. {STATIC_MODE ? "Your profile stays on this device only. " : ""}
+          <Link to="/disclaimer" className="font-semibold underline underline-offset-2">Read more</Link>.
         </div>
       </div>
     </div>
