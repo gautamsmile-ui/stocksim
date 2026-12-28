@@ -5,15 +5,22 @@ Every NSE equity in the EQ series whose latest close is at or above
 ETFs and index/liquid funds are skipped. Existing stocks are never removed or
 renamed, so the universe only grows; a stock that later falls below the
 threshold simply stays.
+
+New listings (IPOs) are added whatever their price: every symbol NSE has listed
+is remembered in ``seen_path``, and a symbol that appears for the first time in
+the EQ or BE series is a new listing. (SME listings, series SM/ST, are left out.)
+The first run only records the symbols it sees.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -81,10 +88,12 @@ class DiscoveryResult:
     instrument_types: dict[str, int] = field(default_factory=dict)
     skipped_funds: int = 0
     deactivated: list[str] = field(default_factory=list)
+    new_listings: list[str] = field(default_factory=list)
 
 
 def discover_nse_stocks(
-    db: Session, provider: NSEBhavcopyProvider, min_price: Decimal, as_of: date | None = None, lookback_days: int = 10
+    db: Session, provider: NSEBhavcopyProvider, min_price: Decimal, as_of: date | None = None, lookback_days: int = 10,
+    seen_path: Path | None = None,
 ) -> DiscoveryResult:
     result = DiscoveryResult()
     as_of = as_of or date.today()
@@ -108,20 +117,30 @@ def discover_nse_stocks(
 
     existing = {s for (s,) in db.execute(select(Stock.symbol).where(Stock.exchange == Exchange.NSE))}
     existing_isin = {i for (i,) in db.execute(select(Stock.isin).where(Stock.exchange == Exchange.NSE, Stock.isin.is_not(None)))}
+    seen: set[str] | None = None
+    if seen_path and seen_path.exists():
+        try:
+            seen = set(json.loads(seen_path.read_text()).get("symbols", []))
+        except (ValueError, OSError):
+            seen = None
     types: Counter[str] = Counter()
     for r in rows.values():
-        if r["series"] != "EQ":
+        new_listing = seen is not None and r["symbol"] not in seen and r["series"] in ("EQ", "BE")
+        if r["series"] != "EQ" and not new_listing:
             continue
-        result.eq_rows += 1
-        types[r["instrument_type"] or "?"] += 1
+        if r["series"] == "EQ":
+            result.eq_rows += 1
+            types[r["instrument_type"] or "?"] += 1
         if (r["instrument_type"] or "").upper() in NON_STOCK_TYPES or is_fund(r["name"]):
             result.skipped_funds += 1
             continue
-        if r["close"] < min_price or r["volume"] <= 0:
+        if r["volume"] <= 0 or (r["close"] < min_price and not new_listing):
             continue
         result.eligible += 1
         if r["symbol"] in existing or (r["isin"] and r["isin"] in existing_isin):
             continue
+        if new_listing:
+            result.new_listings.append(r["symbol"])
         db.add(
             Stock(
                 symbol=r["symbol"],
@@ -142,9 +161,13 @@ def discover_nse_stocks(
             stock.is_active = False
             result.deactivated.append(stock.symbol)
     db.commit()
+    if seen_path:
+        seen_path.parent.mkdir(parents=True, exist_ok=True)
+        seen_path.write_text(json.dumps({"as_of": result.file_date.isoformat(), "symbols": sorted((seen or set()) | set(rows))}))
     result.instrument_types = dict(types)
     log.info(
-        "NSE discovery from %s: %d EQ rows, %d eligible (>= %s), %d new, %d funds skipped",
-        result.file_date, result.eq_rows, result.eligible, min_price, len(result.added), result.skipped_funds,
+        "NSE discovery from %s: %d EQ rows, %d eligible (>= %s), %d new (new listings: %s), %d funds skipped",
+        result.file_date, result.eq_rows, result.eligible, min_price, len(result.added), result.new_listings or "none",
+        result.skipped_funds,
     )
     return result

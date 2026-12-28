@@ -50,7 +50,7 @@ export default function Dashboard() {
       <div>
         <h1 className="text-2xl sm:text-3xl">Hello, {user?.display_name}</h1>
         <p className="text-slate-500">
-          {data.market_status.markets.filter((m) => m.market !== "INDEX").map((m) => `${m.market === "IN" ? "India" : "USA"}: prices from ${date(m.latest_trade_date)}`).join(" · ")}
+          {data.market_status.markets.filter((m) => m.market !== "INDEX").map((m) => `${m.market === "IN" ? "NSE" : "NASDAQ and NYSE"}: prices from ${date(m.latest_trade_date)}`).join(" · ")}
           {data.market_status.generated_at && ` · checked ${dateTime(data.market_status.generated_at)}`}
         </p>
       </div>

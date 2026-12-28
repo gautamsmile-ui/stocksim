@@ -47,6 +47,17 @@ export default function StockDetail() {
   const base = prevClose ?? (pts.length ? Number(pts[0].close) : null);
   const rangeReturn = base && pts.length && (prevClose || pts.length > 1) ? ((Number(last.close) - base) / base) * 100 : null;
   const h = holding.data;
+  // The change under the price follows the chosen range: the last day for "1 day", otherwise
+  // the latest price compared with the first price of the range.
+  const daily = range === "1D";
+  const from = !daily && pts.length > 1 ? pts[0] : null;
+  const overLabel = !daily && range !== "ALL" && s.first_date && pts.length && pts[0].trade_date.slice(0, 10) <= s.first_date
+    ? "Since its first day of trading" : OVER[range];
+  const headPct = daily
+    ? s.quote.change_percent
+    : from && Number(from.close) > 0 && s.quote.latest_close
+      ? ((Number(s.quote.latest_close) - Number(from.close)) / Number(from.close)) * 100
+      : null;
 
   return (
     <div className="space-y-4">
@@ -80,8 +91,24 @@ export default function StockDetail() {
             </div>
           )}
           <div className="text-xs text-slate-500">Price from {date(s.quote.snapshot_date)}</div>
-          <Change pct={s.quote.change_percent} long className="text-sm font-semibold" />
-          <div className="text-xs text-slate-500">compared with the day before ({amount(s.quote.previous_close, s.currency)})</div>
+          {daily ? (
+            <>
+              <Change pct={s.quote.change_percent} long className="text-sm font-semibold" />
+              <div className="text-xs text-slate-500">compared with the day before ({amount(s.quote.previous_close, s.currency)})</div>
+            </>
+          ) : history.isLoading ? (
+            <div className="text-sm text-slate-500">Working out the change…</div>
+          ) : from ? (
+            <>
+              <div className="text-xs font-semibold text-slate-500">
+                {overLabel}
+              </div>
+              <Change pct={headPct} long className="text-sm font-semibold" />
+              <div className="text-xs text-slate-500">compared with {amount(from.close, s.currency)} on {date(from.trade_date.slice(0, 10))}</div>
+            </>
+          ) : (
+            <div className="text-sm text-slate-500">Not enough past prices for this time.</div>
+          )}
           {s.last_trade && (() => {
             const last = Number(s.last_trade.price);
             const prev = Number(s.quote.previous_close);
@@ -97,7 +124,7 @@ export default function StockDetail() {
                   <p className="text-xs text-slate-500">Same as the closing price above.</p>
                 ) : (
                   <>
-                    {pct !== null && <Change pct={pct} long className="text-xs font-semibold" />}
+                    {pct !== null && daily && <Change pct={pct} long className="text-xs font-semibold" />}
                     <p className="mt-1 text-xs text-slate-500">
                       Google and many other websites show this price. The price above is the official closing price
                       from the stock exchange, and it is the one used when you buy or sell here.
@@ -133,7 +160,7 @@ export default function StockDetail() {
               <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4">
                 <div><dt className="text-slate-500">Highest price</dt><dd className="font-bold tabular-nums">{amount(rangeHigh, s.currency)}</dd></div>
                 <div><dt className="text-slate-500">Lowest price</dt><dd className="font-bold tabular-nums">{amount(rangeLow, s.currency)}</dd></div>
-                <div className="col-span-2"><dt className="text-slate-500">{OVER[range]}</dt>
+                <div className="col-span-2"><dt className="text-slate-500">{overLabel}</dt>
                   <dd className={`font-bold ${toneOf(direction(rangeReturn))}`}><span aria-hidden="true">{arrow(direction(rangeReturn))} </span>{changeSentence(rangeReturn)}</dd></div>
               </dl>
             )}

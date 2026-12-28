@@ -11,8 +11,8 @@ import { PICKS } from "../lib/picks";
 // Each tab filters on the exchange explicitly so the lists never overlap.
 const MARKETS = [
   { v: "", label: "All", exchange: undefined },
-  { v: "IN", label: "India", exchange: "NSE" },
-  { v: "US", label: "USA", exchange: undefined },
+  { v: "IN", label: "NSE (India)", exchange: "NSE" },
+  { v: "US", label: "NASDAQ and NYSE (U.S.)", exchange: undefined },
   { v: "INDEX", label: "Indexes (groups)", exchange: "INDEX" },
 ];
 const SORTS = [
@@ -61,7 +61,7 @@ export default function Markets() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl">Find shares</h1>
-        <p className="text-slate-500">Companies from India and the USA, and indexes (groups of big companies). Tap one to see more.</p>
+        <p className="text-slate-500">Companies on the NSE (India) and on NASDAQ and NYSE (U.S.), and indexes (groups of big companies). Tap one to see more.</p>
       </div>
 
       {!params.get("q") && !market && page === 1 && (

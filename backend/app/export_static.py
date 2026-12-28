@@ -360,13 +360,17 @@ def main() -> None:
             markets = [m.strip().upper() for m in os.environ.get("INGEST_MARKETS", "IN,US").split(",") if m.strip()]
             for market in markets:
                 if market == "IN" and settings.nse_auto_discover:
-                    res = discover_nse_stocks(db, providers.india, settings.nse_auto_min_price)
+                    res = discover_nse_stocks(
+                        db, providers.india, settings.nse_auto_min_price,
+                        seen_path=Path(settings.data_cache_dir) / "nse_seen_symbols.json",
+                    )
                     discovery = {
                         "file_date": res.file_date.isoformat() if res.file_date else None,
                         "min_price": str(settings.nse_auto_min_price),
                         "eq_rows": res.eq_rows,
                         "eligible": res.eligible,
                         "added": len(res.added),
+                        "new_listings": res.new_listings,
                         "skipped_funds": res.skipped_funds,
                         "deactivated_funds": len(res.deactivated),
                         "instrument_types": res.instrument_types,

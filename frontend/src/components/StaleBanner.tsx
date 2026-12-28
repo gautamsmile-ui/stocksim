@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { date, dateTime } from "../lib/format";
 import { TRADING_RULES, tradingDaysBehind } from "../lib/tradingConfig";
 
-const NAMES: Record<string, string> = { IN: "India", US: "USA" };
+const NAMES: Record<string, string> = { IN: "NSE", US: "U.S. (NASDAQ and NYSE)" };
 
 /** Warns when a market's prices are more than TRADING_RULES.staleAfterTradingDays trading days old. */
 export default function StaleBanner() {

@@ -109,3 +109,25 @@ def test_discovery_deactivates_previously_added_funds(db, tmp_path):
     res = discover_nse_stocks(db, bhav_provider(tmp_path, {d: rows}), Decimal("100"), as_of=d)
     db.refresh(fund); db.refresh(real)
     assert res.deactivated == ["MIDCAPBETA"] and not fund.is_active and real.is_active
+
+
+def test_new_listings_are_added_whatever_their_price(db, tmp_path):
+    seen = tmp_path / "seen.json"
+    d1, d2 = date(2026, 12, 22), date(2026, 12, 23)
+    day1 = [
+        udiff_row("2026-12-22", "OLDPENNY", "INE600A01011", "1", "1", "1", "40", "1000"),
+        udiff_row("2026-12-22", "BIGCO", "INE111A01011", "1", "1", "1", "250", "1000"),
+    ]
+    # First run only remembers the symbols: the old penny stock stays out.
+    res = discover_nse_stocks(db, bhav_provider(tmp_path, {d1: day1}), Decimal("100"), as_of=d1, seen_path=seen)
+    assert res.added == ["BIGCO"] and res.new_listings == []
+    day2 = day1 + [
+        udiff_row("2026-12-23", "CHEAPIPO", "INE700A01011", "1", "1", "1", "45", "50000"),
+        udiff_row("2026-12-23", "T2TIPO", "INE800A01011", "1", "1", "1", "60", "50000", series="BE"),
+        udiff_row("2026-12-23", "NEWETF", "INE900A01011", "1", "1", "1", "10", "50000").replace("NEWETF LTD", "NIPPON INDIA ETF NEW"),
+    ]
+    res = discover_nse_stocks(db, bhav_provider(tmp_path / "b", {d2: day2}), Decimal("100"), as_of=d2, seen_path=seen)
+    assert sorted(res.added) == ["CHEAPIPO", "T2TIPO"] and sorted(res.new_listings) == ["CHEAPIPO", "T2TIPO"]
+    assert db.query(Stock).filter_by(symbol="OLDPENNY").count() == 0
+    # Next day they are known, nothing new.
+    assert discover_nse_stocks(db, bhav_provider(tmp_path / "b", {d2: day2}), Decimal("100"), as_of=d2, seen_path=seen).added == []

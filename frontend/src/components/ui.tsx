@@ -49,7 +49,7 @@ export function ExchangeBadge({ exchange }: { exchange: string }) {
     : exchange === "INDEX" ? "bg-teal-50 text-teal-700"
     : exchange === "PRIVATE" ? "bg-fuchsia-50 text-fuchsia-700"
     : "bg-indigo-50 text-indigo-700";
-  const label = exchange === "INDEX" ? "Index" : exchange === "PRIVATE" ? "Private" : exchange === "NSE" ? "India" : "USA";
+  const label = exchange === "INDEX" ? "Index" : exchange === "PRIVATE" ? "Private" : exchange; // NSE, NASDAQ, NYSE
   return <span className={`pill ${cls}`}>{label}</span>;
 }
 

@@ -22,7 +22,7 @@ function DataStatusPanel() {
       <div className="grid gap-3 sm:grid-cols-3">
         {status.data.markets.map((m) => (
           <div key={m.market} className="rounded-lg bg-slate-50 p-3 text-sm">
-            <div className="text-slate-500">{m.market === "IN" ? "India" : m.market === "INDEX" ? "Indexes" : "USA"}</div>
+            <div className="text-slate-500">{m.market === "IN" ? "NSE (India)" : m.market === "INDEX" ? "Indexes" : "NASDAQ and NYSE (U.S.)"}</div>
             <div className="font-medium">Prices from {date(m.latest_trade_date)}</div>
             <div className="text-xs text-slate-500">
               {m.active_stocks.toLocaleString("en-US")} {m.market === "INDEX" ? "indexes" : "companies"}
@@ -179,7 +179,7 @@ export default function Settings() {
         <h2 className="mb-1 text-lg">Good to know</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
           <li>{APP_NAME} is for practice. The money is not real. There are no payments, no ads and no real buying or selling.</li>
-          <li>Prices are real prices from India and the USA, from the end of each trading day. A few are marked "Practice price".</li>
+          <li>Prices are real prices from the NSE (India) and from NASDAQ and NYSE (U.S.), from the end of each trading day. A few are marked "Practice price".</li>
           <li>{STATIC_MODE ? "Your profile (username and password) is kept only on this device and is never sent anywhere." : "Profiles are stored on this server."}</li>
         </ul>
       </div>
