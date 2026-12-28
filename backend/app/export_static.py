@@ -40,6 +40,7 @@ from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, recom
 from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
 from app.ingestion.demo import DemoProvider
 from app.ingestion.fx import export_fx
+from app.ingestion.last_trade import export_last_trade
 from app.ingestion.nse_discovery import discover_nse_stocks
 from app.ingestion.nse_history import current_frontier, deep_backfill, thin_old_rows
 from app.ingestion.service import build_providers, refresh_snapshot, run_ingestion, upsert_prices
@@ -446,12 +447,18 @@ def main() -> None:
     # Exchange rates into INR for every non-INR currency in the app (the balance is in INR).
     with session_factory()() as db:
         currencies = {c for (c,) in db.execute(select(Stock.currency).where(Stock.is_active.is_(True)).distinct())}
-    fx_provider = None
+        nse_symbols = {sym for (sym,) in db.execute(select(Stock.symbol).where(Stock.exchange == Exchange.NSE))}
+    fx_provider = nse_provider = None
     if not args.skip_ingest and settings.market_data_mode == "live":
         providers = build_providers(settings)
         fx_provider = next((p for p in (providers.us, providers.world_index) if hasattr(p, "_get")), None)
+        nse_provider = providers.india if hasattr(providers.india, "_download") else None
     fx = export_fx(args.out, fx_provider, currencies, Path(settings.data_cache_dir))
     log.info("FX rates: %s", {k: v["rate"] for k, v in fx["rates"].items()})
+    # Last traded prices for the latest NSE day, shown next to the official close.
+    in_day = next((m["latest_trade_date"] for m in meta.get("markets", []) if m["market"] == "IN"), None)
+    lt = export_last_trade(args.out, nse_provider, date.fromisoformat(in_day) if in_day else None, Path(settings.data_cache_dir), nse_symbols)
+    log.info("last traded prices: %d for %s", len(lt["prices"]), lt["date"])
     log.info("Exported: %s", json.dumps({k: v for k, v in meta.items() if k != "sources"}))
 
 

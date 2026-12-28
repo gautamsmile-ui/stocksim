@@ -69,7 +69,7 @@ def _dec(v: str | None) -> Decimal | None:
 def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
     """Parse a (zipped or plain) bhavcopy into {symbol: row} for equity series.
 
-    Each row is a dict: symbol, series, isin, open, high, low, close, prev_close, volume,
+    Each row is a dict: symbol, series, isin, open, high, low, close, prev_close, last, volume,
     trade_date, name, instrument_type.
     When a symbol appears in several series, the first of PREFERRED_SERIES wins.
     """
@@ -92,6 +92,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             name, itype = r.get("FinInstrmNm") or None, r.get("FinInstrmTp") or None
             o, h, l, c = (_dec(r.get(k)) for k in ("OpnPric", "HghPric", "LwPric", "ClsPric"))
             pc = _dec(r.get("PrvsClsgPric"))
+            last = _dec(r.get("LastPric"))
             vol = _dec(r.get("TtlTradgVol"))
             dstr = r.get("TradDt")
             try:
@@ -103,6 +104,7 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             name, itype = None, None
             o, h, l, c = (_dec(r.get(k)) for k in ("OPEN", "HIGH", "LOW", "CLOSE"))
             pc = _dec(r.get("PREVCLOSE"))
+            last = _dec(r.get("LAST"))
             vol = _dec(r.get("TOTTRDQTY"))
             dstr = r.get("TIMESTAMP")
             try:
@@ -120,6 +122,9 @@ def parse_bhavcopy(content: bytes, expected_date: date) -> dict[str, dict]:
             "low": l,
             "close": c,
             "prev_close": pc if pc and pc > 0 else None,
+            # Price of the very last trade. NSE's official close (ClsPric) is instead a
+            # weighted average of the last 30 minutes, so the two can differ.
+            "last": last if last and last > 0 else None,
             "volume": int(vol or 0),
             "trade_date": td,
             "name": name,

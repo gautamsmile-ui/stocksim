@@ -51,7 +51,7 @@ export default function StockDetail() {
   return (
     <div className="space-y-4">
       <Link to="/markets" className="text-sm font-bold text-brand-700 hover:underline">← Find shares</Link>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl">{s.symbol}</h1>
@@ -72,7 +72,7 @@ export default function StockDetail() {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-xs text-slate-500">Price of 1 share</div>
+          <div className="text-xs text-slate-500">Price of 1 share{s.last_trade ? " (official closing price)" : ""}</div>
           <div className="text-3xl font-extrabold tabular-nums">{amount(s.quote.latest_close, s.currency)}</div>
           {s.currency !== "INR" && s.fx !== undefined && (
             <div className="text-sm font-semibold text-slate-600">
@@ -82,6 +82,31 @@ export default function StockDetail() {
           <div className="text-xs text-slate-500">Price from {date(s.quote.snapshot_date)}</div>
           <Change pct={s.quote.change_percent} long className="text-sm font-semibold" />
           <div className="text-xs text-slate-500">compared with the day before ({amount(s.quote.previous_close, s.currency)})</div>
+          {s.last_trade && (() => {
+            const last = Number(s.last_trade.price);
+            const prev = Number(s.quote.previous_close);
+            const same = Math.round(last) === Math.round(Number(s.quote.latest_close));
+            const pct = prev > 0 ? ((last - prev) / prev) * 100 : null;
+            return (
+              <div className="mt-2 ml-auto max-w-xs rounded-xl bg-slate-50 px-3 py-2 text-left text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-slate-500">Last trade of the day</span>
+                  <span className="font-bold tabular-nums">{amount(last, s.currency)}</span>
+                </div>
+                {same ? (
+                  <p className="text-xs text-slate-500">Same as the closing price above.</p>
+                ) : (
+                  <>
+                    {pct !== null && <Change pct={pct} long className="text-xs font-semibold" />}
+                    <p className="mt-1 text-xs text-slate-500">
+                      Google and many other websites show this price. The price above is the official closing price
+                      from the stock exchange, and it is the one used when you buy or sell here.
+                    </p>
+                  </>
+                )}
+              </div>
+            );
+          })()}
           {s.currency !== "INR" && s.fx && (
             <div className="text-xs text-slate-500">$1 = {amount(s.fx.rate)} {s.fx.as_of ? `(rate from ${dateTime(s.fx.as_of)})` : ""}</div>
           )}

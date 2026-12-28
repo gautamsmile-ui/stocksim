@@ -20,6 +20,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Where the prices come from",
     body: [
       "Prices come from public sources (NSE India and Yahoo Finance). They are the price at the end of each trading day, and every 5 minutes on the latest day when we have it. They can be late or wrong.",
+      "For Indian shares, the app uses the official closing price from the National Stock Exchange. It also shows the price of the last trade of the day, which is what Google and many other websites show. The two can be different on a busy day.",
       "Your pretend money is in Indian rupees (₹). U.S. share prices are in dollars ($). When you buy a U.S. share, the app changes dollars into rupees using the latest exchange rate, and shows you both.",
       "To make numbers easier, the app rounds most amounts to whole rupees and describes changes in words. The exact numbers are still used for all the sums behind the scenes.",
       'If a real price is missing, a few items may use a made-up practice price. These say "Practice price".',

@@ -19,6 +19,7 @@ export interface Stock {
   first_date?: string | null; // static edition: first day of available history
   intraday?: boolean; // static edition: a 1-day (5-minute) chart is available
   fx?: { rate: Dec; as_of: string | null } | null; // static edition: rate to the INR balance (null = unavailable)
+  last_trade?: { price: Dec; date: string } | null; // static edition: NSE last traded price that day (trades use the official close)
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number; pages: number }
 export interface PricePoint { trade_date: string; open: Dec; high: Dec; low: Dec; close: Dec; volume: number }

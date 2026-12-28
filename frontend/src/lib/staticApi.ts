@@ -74,6 +74,12 @@ interface Fx { rate: bigint; rateStr: string; as_of: string | null }
 let fxP: Promise<FxFile> | null = null;
 const fxFile = () => (fxP ??= getJson<FxFile>("fx.json").catch((): FxFile => { fxP = null; return { base: TRADING_RULES.baseCurrency, generated_at: "", rates: {} }; }));
 const BASE = TRADING_RULES.baseCurrency;
+
+// Last traded prices (NSE). The official close is used for every trade; this is shown next to it,
+// because many websites (Google included) show the last trade instead.
+interface LastTradeFile { date: string | null; prices: Record<string, string> }
+let lastP: Promise<LastTradeFile> | null = null;
+const lastTradeFile = () => (lastP ??= getJson<LastTradeFile>("last_trade.json").catch((): LastTradeFile => { lastP = null; return { date: null, prices: {} }; }));
 /** Rate from `currency` to the balance currency, or null if missing or too old (never 1:1 by default). */
 async function fxFor(currency: string | null | undefined): Promise<Fx | null> {
   if (!currency || currency === BASE) return { rate: S, rateStr: "1", as_of: null };
@@ -556,7 +562,13 @@ export const staticApi = {
     const s = (await stockByKey()).get(`${exchange.toUpperCase()}:${symbol.toUpperCase()}`);
     if (!s) throw new ApiError(404, `Stock ${exchange}:${symbol} not found`);
     const fx = await fxFor(s.currency);
-    return { ...s, fx: fx ? { rate: fx.rateStr, as_of: fx.as_of } : null };
+    let last_trade: Stock["last_trade"] = null;
+    if (s.exchange === "NSE") {
+      const lt = await lastTradeFile();
+      const price = lt.prices[s.symbol];
+      if (price && lt.date && lt.date === s.quote.snapshot_date) last_trade = { price, date: lt.date };
+    }
+    return { ...s, fx: fx ? { rate: fx.rateStr, as_of: fx.as_of } : null, last_trade };
   },
   history: async (exchange: string, symbol: string, range: string): Promise<StockHistory> => {
     const s = await staticApi.stock(exchange, symbol);

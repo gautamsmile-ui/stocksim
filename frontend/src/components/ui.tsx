@@ -33,7 +33,7 @@ export function StatCard({ label, value, sub, subTone, hint }: { label: string; 
  * A price change in plain words with an arrow: "▲ Up a little". With `long`, adds
  * the concrete part: "▲ Went up a little · ₹2 more for every ₹100". No percentages.
  */
-export function Change({ pct, long = false, className = "" }: { pct?: string | null; long?: boolean; className?: string }) {
+export function Change({ pct, long = false, className = "" }: { pct?: string | number | null; long?: boolean; className?: string }) {
   const d = direction(pct);
   return (
     <span className={`${toneOf(d)} ${className}`}>
