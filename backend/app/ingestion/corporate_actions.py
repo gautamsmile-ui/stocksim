@@ -10,10 +10,19 @@ corporate-action feeds are not reachable from CI, so actions are inferred from
 the stored closes: a gap between two consecutive rows whose size is very close
 to a standard split/bonus factor (1/2, 1/5, 1/10, 2/3...) after removing that
 day's market-wide move, and which persists over the following rows, is treated
-as an action. A real 50% one-day crash is rare and almost never lands within a
+as an action. The ex-day *open* is tried too: on the ex-date a stock can also
+rally or fall sharply (Bosch, 23 Dec 2026: 1:20, opened +3% but closed +19%),
+while its open is usually still close to the adjusted previous close.
+A real 50% one-day crash is rare and almost never lands within a
 few percent of an exact factor; a whole market falling together (2008, March
 2020) is cancelled out by the market adjustment, and dates where many stocks
 "jump" at once are ignored altogether.
+
+Where Yahoo Finance knows the stock's splits and bonus issues, those win
+(:func:`refresh_known_splits` looks up stocks that have a suspicious jump, and
+the answers are kept in ``data_cache/nse_splits.json``): its ratio is exact,
+which matters for old history kept as weekly rows, where a 5:1 bonus (1/6) and
+a 1:5 split (1/5) can look alike.
 
 Every price before the ex-date is multiplied by the ratio (and volume divided
 by it). Ordinary dividends are not adjusted, as on most charting sites.
@@ -21,14 +30,17 @@ Demergers are not standard factors and are not detected.
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
+import time
 import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
+from pathlib import Path
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -54,11 +66,130 @@ DAILY_TOL = 0.06  # |ln(observed / factor)| for consecutive trading days (ex-day
 WEEKLY_TOL = 0.12  # rows a week apart (thinned old history) move more
 CLOSE_FACTORS = {Fraction(2, 3), Fraction(3, 5)}  # near each other and near ordinary crashes: stricter
 PERSIST = 5  # rows on each side whose medians must confirm the jump
+# For large factors (1/4 and beyond, or 4x) a missed action is ln(4) away from "no action", so the
+# persistence check can tolerate the stock moving a lot around the ex-date.
+BIG_FACTOR_PERSIST_TOL = 0.40
 # Real corporate actions hit a handful of stocks on a given day. When many stocks
 # "jump" together the cause is market-wide (a missed session, a crash), not an action.
 MARKETWIDE_MIN = 10
 MARKETWIDE_SHARE = 0.01
 MARKET_MIN_STOCKS = 20
+
+
+SPLITS_FILE = "nse_splits.json"
+SUSPECT_LOW, SUSPECT_HIGH = 0.7, 1.6  # raw close ratios worth asking Yahoo about
+ALIGN_DAYS = 8  # Yahoo's date vs our row (weekly rows in old history) may differ by this much
+ALIGN_TOL = 0.5  # |ln(observed / ratio)| for our own prices to confirm Yahoo's split
+
+KnownSplits = dict[int, list[tuple[date, Decimal]]]
+
+
+def _splits_path(cache_dir: Path | None) -> Path:
+    if cache_dir is None:
+        from app.config import get_settings
+
+        cache_dir = get_settings().data_cache_dir
+    return Path(cache_dir) / SPLITS_FILE
+
+
+def load_known_splits(cache_dir: Path | None = None) -> KnownSplits:
+    """Stock id -> Yahoo's splits, for every stock looked up so far (an empty list = none)."""
+    path = _splits_path(cache_dir)
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    out: KnownSplits = {}
+    for sid, entry in raw.items():
+        try:
+            out[int(sid)] = [(date.fromisoformat(d), Decimal(r)) for d, r in entry.get("splits", [])]
+        except (TypeError, ValueError, ArithmeticError):
+            continue
+    return out
+
+
+def refresh_known_splits(
+    db: Session, provider, cache_dir: Path | None = None, budget_seconds: float = 300, today: date | None = None
+) -> int:
+    """Ask Yahoo for the splits of NSE stocks whose raw prices jump by 30%+ in a day.
+
+    A stock is asked again only when a new jump appears after its last check, so after the
+    first runs this is a handful of requests a day. Returns the number of stocks looked up.
+    """
+    from app.ingestion.yahoo import yahoo_symbol
+
+    path = _splits_path(cache_dir)
+    try:
+        raw: dict = json.loads(path.read_text())
+    except (OSError, ValueError):
+        raw = {}
+    today = today or datetime.now(timezone.utc).date()
+    latest_jump: dict[int, date] = {}
+    prev: dict[int, float] = {}
+    q = (
+        select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.close)
+        .join(Stock, Stock.id == StockPrice.stock_id)
+        .where(Stock.exchange == Exchange.NSE, StockPrice.source != "demo")
+        .order_by(StockPrice.stock_id, StockPrice.trade_date)
+    )
+    for sid, d, c in db.execute(q):
+        c = float(c)
+        a = prev.get(sid)
+        if a and c > 0 and not SUSPECT_LOW < c / a < SUSPECT_HIGH:
+            latest_jump[sid] = d
+        prev[sid] = c
+    todo = []
+    for sid, d in latest_jump.items():
+        checked = (raw.get(str(sid)) or {}).get("checked")
+        if checked is None or date.fromisoformat(checked) < d:
+            todo.append((d, sid))
+    todo.sort(reverse=True)  # newest jumps first
+    stocks = {s.id: s for s in db.execute(select(Stock).where(Stock.id.in_([sid for _, sid in todo]))).scalars()} if todo else {}
+    t0, looked, failures = time.monotonic(), 0, 0
+    for _, sid in todo:
+        if time.monotonic() - t0 > budget_seconds or failures > 20:
+            break
+        stock = stocks.get(sid)
+        if stock is None:
+            continue
+        try:
+            chart = provider.splits(yahoo_symbol(stock))
+        except Exception as exc:  # unknown symbol, network trouble...
+            failures += 1
+            log.info("Yahoo splits for %s failed: %s", stock.symbol, exc)
+            continue
+        failures = 0
+        raw[str(sid)] = {
+            "symbol": stock.symbol,
+            "checked": today.isoformat(),
+            "splits": [[sp.ex_date.isoformat(), str(sp.ratio)] for sp in chart],
+        }
+        looked += 1
+    if looked:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(raw, indent=0, sort_keys=True))
+    log.info("Yahoo splits: looked up %d of %d stocks with unexplained jumps", looked, len(todo))
+    return looked
+
+
+def align_known(rows: Sequence[tuple], splits: Sequence[tuple[date, Decimal]]) -> list[tuple[date, Decimal]]:
+    """Place Yahoo's splits on our own rows: the row near Yahoo's date whose jump matches."""
+    out = []
+    for ex, ratio in splits:
+        best, best_err = None, ALIGN_TOL
+        for i in range(1, len(rows)):
+            d = rows[i][0]
+            if abs((d - ex).days) > ALIGN_DAYS:
+                continue
+            a, b = rows[i - 1][1], rows[i][1]
+            if a <= 0 or b <= 0:
+                continue
+            err = abs(math.log(b / a / float(ratio)))
+            if err < best_err:
+                best, best_err = d, err
+        if best is not None:
+            out.append((best, ratio.quantize(RATIO_Q, ROUND_HALF_UP)))
+    return out
 
 
 def is_marketwide(candidates: int, compared: int) -> bool:
@@ -81,28 +212,44 @@ def match_factor(observed: float, gap_days: int) -> Fraction | None:
     return f if abs(math.log(observed / f)) <= tol else None
 
 
-def find_actions(series: dict[int, Sequence[tuple[date, float]]]) -> list[tuple[int, date, Decimal]]:
-    """Detect (stock_id, ex_date, ratio) from per-stock (date, close) series sorted by date."""
+def _is_big(f: Fraction) -> bool:
+    return f <= Fraction(1, 4) or f >= 4
+
+
+def find_actions(series: dict[int, Sequence[tuple]]) -> list[tuple[int, date, Decimal]]:
+    """Detect (stock_id, ex_date, ratio) from per-stock series sorted by date.
+
+    Rows are (date, close) or (date, close, open); open may be None or 0 when unknown.
+    """
     moves: dict[date, list[float]] = {}
     for rows in series.values():
-        for (_, a), (d, b) in zip(rows, rows[1:]):
+        for prev, cur in zip(rows, rows[1:]):
+            a, d, b = prev[1], cur[0], cur[1]
             if a > 0 and b > 0:
                 moves.setdefault(d, []).append(b / a)
     market = {d: statistics.median(v) for d, v in moves.items() if len(v) >= MARKET_MIN_STOCKS}
 
     by_day: dict[date, list[tuple[int, Decimal]]] = {}
     for sid, rows in series.items():
-        closes = [c for _, c in rows]
+        closes = [r[1] for r in rows]
         for i in range(1, len(rows)):
-            (d0, a), (d, b) = rows[i - 1], rows[i]
+            d0, a = rows[i - 1][0], rows[i - 1][1]
+            d, b = rows[i][0], rows[i][1]
+            o = rows[i][2] if len(rows[i]) > 2 else None
             if a <= 0 or b <= 0:
                 continue
-            f = match_factor(b / a / market.get(d, 1.0), (d - d0).days)
+            gap = (d - d0).days
+            mkt = market.get(d, 1.0)
+            f = match_factor(b / a / mkt, gap)
+            if f is None and o and o > 0:
+                f = match_factor(o / a / mkt, gap)
             if f is None:
                 continue
             pre = _median(closes[max(0, i - PERSIST) : i])
             post = _median(closes[i : i + PERSIST])
-            tol = (DAILY_TOL if (d - d0).days <= 5 else WEEKLY_TOL) + 0.10
+            tol = (DAILY_TOL if gap <= 5 else WEEKLY_TOL) + 0.10
+            if _is_big(f):
+                tol = max(tol, BIG_FACTOR_PERSIST_TOL)
             if pre <= 0 or post <= 0 or abs(math.log(post / pre / f)) > tol:
                 continue  # a one-day glitch, or the price did not stay at the new level
             ratio = (Decimal(f.numerator) / Decimal(f.denominator)).quantize(RATIO_Q, ROUND_HALF_UP)
@@ -117,21 +264,37 @@ def find_actions(series: dict[int, Sequence[tuple[date, float]]]) -> list[tuple[
     return out
 
 
-def recompute_actions(db: Session, exchange: Exchange = Exchange.NSE) -> tuple[int, int]:
+def recompute_actions(
+    db: Session, exchange: Exchange = Exchange.NSE, known: KnownSplits | None = None
+) -> tuple[int, int]:
     """Re-detect all actions for an exchange from stored prices; returns (added, removed).
 
+    ``known`` (default: the saved Yahoo lookups) gives exact splits for some stocks; they
+    replace whatever the price-gap heuristic found within a few days of them.
     New actions also rescale open positions held across the ex-date.
     """
-    series: dict[int, list[tuple[date, float]]] = {}
+    if known is None:
+        known = load_known_splits() if exchange == Exchange.NSE else {}
+    series: dict[int, list[tuple[date, float, float | None]]] = {}
     q = (
-        select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.close)
+        select(StockPrice.stock_id, StockPrice.trade_date, StockPrice.close, StockPrice.open)
         .join(Stock, Stock.id == StockPrice.stock_id)
         .where(Stock.exchange == exchange, StockPrice.source != "demo")
         .order_by(StockPrice.stock_id, StockPrice.trade_date)
     )
-    for sid, d, c in db.execute(q):
-        series.setdefault(sid, []).append((d, float(c)))
+    for sid, d, c, o in db.execute(q):
+        series.setdefault(sid, []).append((d, float(c), float(o) if o is not None else None))
     found = {(sid, d): r for sid, d, r in find_actions(series)}
+    for sid, splits in known.items():
+        rows = series.get(sid)
+        if not rows or not splits:
+            continue
+        exact = align_known(rows, splits)
+        for ex, _ in exact:
+            for key in [k for k in found if k[0] == sid and abs((k[1] - ex).days) <= ALIGN_DAYS]:
+                del found[key]
+        for ex, r in exact:
+            found[(sid, ex)] = r
 
     existing = {
         (sid, d): (aid, r)

@@ -178,6 +178,10 @@ class YahooChartProvider:
             chart.bars = [b for b in chart.bars if b.trade_date < live_day]
         return chart
 
+    def splits(self, symbol: str) -> list[Split]:
+        """Every split and bonus issue Yahoo knows for ``symbol`` (one small monthly chart)."""
+        return parse_chart(self._get(symbol, {"range": "max", "interval": "1mo", "events": "split"})).splits
+
     def fetch(self, stocks: list[Stock], start: date, end: date) -> FetchResult:
         res = FetchResult()
         for s in stocks:

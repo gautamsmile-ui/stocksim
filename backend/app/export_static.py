@@ -36,7 +36,7 @@ from app import models  # noqa: F401
 from app.cli import DEFAULT_SEED, seed_stocks
 from app.db import Base, get_engine, session_factory
 from app.config import get_settings
-from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, recompute_actions
+from app.ingestion.corporate_actions import actions_by_stock, adjust_bars, recompute_actions, refresh_known_splits
 from app.ingestion.demo import HISTORY_START as DEMO_HISTORY_START
 from app.ingestion.demo import DemoProvider
 from app.ingestion.nse_discovery import discover_nse_stocks
@@ -117,6 +117,23 @@ def _num(v: Decimal | None):
         return None
     f = float(v.quantize(Decimal("0.0001")))
     return int(f) if f.is_integer() else f
+
+
+MAX_HISTORY_GAP = timedelta(days=370)
+
+
+def drop_stale_fragments(bars):
+    """Keep only the history after the last gap of more than a year.
+
+    Some rarely traded stocks have a few rows from decades ago and then nothing until recently
+    (Hawkins Cookers: 2000, then 2026). A chart would draw one straight line across the hole,
+    and splits inside it cannot be detected, so the old fragment is left out.
+    """
+    start = 0
+    for i in range(1, len(bars)):
+        if bars[i].d - bars[i - 1].d > MAX_HISTORY_GAP:
+            start = i
+    return bars[start:]
 
 
 def history_payload(bars, source: str | None, daily_from: date) -> dict:
@@ -225,7 +242,7 @@ def export(out: Path, discovery: dict | None = None, history: dict | None = None
             )
             acts = all_actions.get(s.id, [])
             # NSE rows are raw and get back-adjusted; Yahoo rows (U.S.) arrive adjusted already.
-            bars = adjust_bars(raw, acts if s.exchange == Exchange.NSE else [])
+            bars = drop_stale_fragments(adjust_bars(raw, acts if s.exchange == Exchange.NSE else []))
             source = raw[-1].source if raw else None
             sources[source or "none"] = sources.get(source or "none", 0) + 1
             row = {
@@ -239,7 +256,7 @@ def export(out: Path, discovery: dict | None = None, history: dict | None = None
                 "is_active": s.is_active,
                 "market": s.market,
                 "source": source,
-                "first_date": raw[0].trade_date.isoformat() if raw else None,
+                "first_date": bars[0].d.isoformat() if bars else None,
                 "quote": {
                     "snapshot_date": sn.snapshot_date.isoformat() if sn else None,
                     "latest_close": _s(sn.latest_close) if sn else None,
@@ -394,6 +411,15 @@ def main() -> None:
             thinned = thin_old_rows(db, datetime.now(timezone.utc).date() - timedelta(days=DAILY_DAYS))
             log.info("thinned %d old daily rows", thinned)
             purge_replaced_sources(db)
+            yahoo = next((p for p in (providers.world_index, providers.us) if hasattr(p, "splits")), None)
+            if yahoo and "IN" in markets and os.environ.get("YAHOO_SPLITS", "true").lower() in {"1", "true", "yes"}:
+                try:
+                    refresh_known_splits(
+                        db, yahoo, settings.data_cache_dir,
+                        budget_seconds=float(os.environ.get("YAHOO_SPLITS_MINUTES", "6")) * 60,
+                    )
+                except Exception:
+                    log.exception("Yahoo split lookup failed; using price-gap detection only")
         added, removed = recompute_actions(db)
         log.info("corporate actions: %d added, %d removed", added, removed)
         if added or removed:

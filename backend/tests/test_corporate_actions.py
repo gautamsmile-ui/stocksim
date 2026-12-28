@@ -241,3 +241,59 @@ def test_weekend_session_is_fetched_and_stale_actions_are_removed(db, tmp_path):
     db.commit()
     assert recompute_actions(db) == (0, 29)
     assert db.query(CorporateAction).count() == 1
+
+
+def test_find_actions_uses_the_open_when_the_ex_day_close_moved_a_lot():
+    # Bosch, 23 Dec 2026: 1:20 (split + bonus). Opened at 2815 (~ +3% on 54735/20) but closed +19%.
+    d0 = date(2026, 12, 15)
+    rows = [(d0 + timedelta(days=i), c, None) for i, c in enumerate([58000, 58100, 57950, 59100, 56600, 54735])]
+    rows += [(d0 + timedelta(days=6), 3270.0, 2815.0), (d0 + timedelta(days=7), 2900.0, 3075.0)]
+    assert find_actions({1: rows}) == [(1, d0 + timedelta(days=6), Decimal("0.0500000000"))]
+    # Without the open, the close alone (ratio 0.060) is too far from 1/20.
+    assert find_actions({1: [r[:2] for r in rows]}) == []
+
+
+def test_known_splits_replace_the_heuristic_and_are_aligned_to_our_rows(db, tmp_path):
+    from app.ingestion.corporate_actions import load_known_splits, refresh_known_splits
+
+    s = make_stock(db, "NYKAA")
+    calm = make_stock(db, "CALM")
+    weeks = [date(2022, 9, 2) + timedelta(days=7 * i) for i in range(16)]
+    # Weekly rows: a 5:1 bonus (price / 6) that then rallied, so the jump looks like 1/5.
+    closes = [1250, 1260, 1240, 1230, 1220, 1104.65] + [207.85, 210, 209, 211, 212, 210, 208, 209, 210, 211]
+    set_prices(db, s, [(d, str(c)) for d, c in zip(weeks, closes)])
+    set_prices(db, calm, [(d, "100") for d in weeks])
+    assert recompute_actions(db, known={}) == (1, 0)
+    assert actions_for(db, s.id) == [(weeks[6], Decimal("0.2000000000"))]  # the heuristic's guess
+
+    class FakeYahoo:
+        def __init__(self):
+            self.asked = []
+
+        def splits(self, symbol):
+            from app.ingestion.yahoo import Split
+
+            self.asked.append(symbol)
+            return [Split(date(2022, 10, 12), Decimal("0.1666666667"))] if symbol == "NYKAA.NS" else []
+
+    fake = FakeYahoo()
+    assert refresh_known_splits(db, fake, tmp_path, today=date(2026, 12, 28)) == 1
+    assert fake.asked == ["NYKAA.NS"]  # CALM never jumped, so it is not looked up
+    assert refresh_known_splits(db, fake, tmp_path, today=date(2026, 12, 29)) == 0  # already checked
+    known = load_known_splits(tmp_path)
+    assert known == {s.id: [(date(2022, 10, 12), Decimal("0.1666666667"))]}
+    # Yahoo's exact ratio wins; its date (a weekday inside the week) is moved to our weekly row.
+    assert recompute_actions(db, known=known) == (1, 1)
+    assert actions_for(db, s.id) == [(weeks[6], Decimal("0.1666666667"))]
+
+
+def test_drop_stale_fragments_keeps_history_after_the_last_long_gap():
+    from types import SimpleNamespace
+
+    from app.export_static import drop_stale_fragments
+
+    b = lambda d: SimpleNamespace(d=d)  # noqa: E731
+    bars = [b(date(2000, 11, 1)), b(date(2000, 12, 19)), b(date(2026, 4, 20)), b(date(2026, 4, 21))]
+    assert [x.d for x in drop_stale_fragments(bars)] == [date(2026, 4, 20), date(2026, 4, 21)]
+    weekly = [b(date(2020, 1, 3) + timedelta(days=7 * i)) for i in range(60)]
+    assert drop_stale_fragments(weekly) == weekly
