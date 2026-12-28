@@ -21,7 +21,11 @@ export interface Stock {
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number; pages: number }
 export interface PricePoint { trade_date: string; open: Dec; high: Dec; low: Dec; close: Dec; volume: number }
-export interface StockHistory { stock_id: number; range: string; source: string | null; points: PricePoint[] }
+export interface StockHistory {
+  stock_id: number; range: string; source: string | null; points: PricePoint[];
+  /** 1D charts only: regular trading hours in exchange minutes-of-day, and a note such as "closed early". */
+  session?: [number, number] | null; note?: string | null; prev_close?: Dec | null;
+}
 
 export interface Transaction {
   id: number; stock_id: number; symbol: string; exchange: string; company_name: string;

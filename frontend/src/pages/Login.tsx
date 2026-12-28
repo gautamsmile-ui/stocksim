@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { STATIC_MODE } from "../lib/http";
-import { APP_NAME, Logo, START_BALANCE, TAGLINE } from "../lib/brand";
+import { APP_NAME, START_BALANCE, TAGLINE } from "../lib/brand";
 
 const PERKS = [
   `Start with a virtual balance of ${START_BALANCE}`,
@@ -38,8 +38,7 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 via-surface to-emerald-50 px-4 py-8">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
-          <Logo className="mx-auto h-16 w-16" />
-          <h1 className="mt-3 text-3xl font-extrabold">{APP_NAME}</h1>
+          <h1 className="text-4xl font-extrabold tracking-tight">{APP_NAME}</h1>
           <p className="font-bold text-emerald-700">{TAGLINE}</p>
           <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm text-slate-600">
             {PERKS.map((p) => (

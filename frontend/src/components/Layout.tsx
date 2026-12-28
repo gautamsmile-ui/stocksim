@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import HeaderSearch from "./HeaderSearch";
 import { ThemeToggle } from "../lib/theme";
-import { APP_NAME, Logo, TAGLINE } from "../lib/brand";
+import { APP_NAME, TAGLINE } from "../lib/brand";
 
 const Icon = ({ d }: { d: string }) => (
   <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={d} /></svg>
@@ -27,12 +27,9 @@ export default function Layout() {
       </div>
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
-          <NavLink to="/" className="flex items-center gap-2">
-            <Logo />
-            <span className="leading-tight">
-              <span className="block text-lg font-extrabold">{APP_NAME}</span>
-              <span className="hidden text-[11px] font-semibold text-slate-500 sm:block">{TAGLINE}</span>
-            </span>
+          <NavLink to="/" className="leading-tight">
+            <span className="block text-lg font-extrabold tracking-tight">{APP_NAME}</span>
+            <span className="hidden text-[11px] font-semibold text-slate-500 sm:block">{TAGLINE}</span>
           </NavLink>
           <nav className="hidden gap-1 md:flex">
             {links.map((l) => <NavLink key={l.to} to={l.to} end={l.end} className={linkCls}>{l.label}</NavLink>)}

@@ -79,8 +79,8 @@ export default function Dashboard() {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Movers title="Top gainers today" items={data.top_gainers} />
-        <Movers title="Top losers today" items={data.top_losers} />
+        <Movers title="Biggest gainers, last trading day" items={data.top_gainers} />
+        <Movers title="Biggest losers, last trading day" items={data.top_losers} />
       </div>
 
       <div className="card">

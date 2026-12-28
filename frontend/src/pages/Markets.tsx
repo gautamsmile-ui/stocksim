@@ -15,8 +15,8 @@ const MARKETS = [
 ];
 const SORTS = [
   { v: "symbol", label: "A → Z" },
-  { v: "-change_percent", label: "Top gainers today" },
-  { v: "change_percent", label: "Top losers today" },
+  { v: "-change_percent", label: "Biggest gainers (last trading day)" },
+  { v: "change_percent", label: "Biggest losers (last trading day)" },
   { v: "-price", label: "Price: high to low" },
   { v: "price", label: "Price: low to high" },
 ];

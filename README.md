@@ -1,4 +1,4 @@
-# StockSprout — investing for kids
+# Papertrade — stock market simulator
 
 A stock market simulator for children. Players start with a **virtual balance of 100,000** and invest in real
 **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies and **market indexes** (NIFTY 50, SENSEX, S&P 500, NASDAQ,

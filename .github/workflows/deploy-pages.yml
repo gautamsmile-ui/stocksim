@@ -1,16 +1,13 @@
-# Publishes the GitHub Pages edition of StockSim and refreshes end-of-day prices.
+# Publishes the GitHub Pages edition of Papertrade and refreshes prices.
 #
-# - After the Indian close (14:40 UTC = 20:10 IST, Mon–Fri): fetch NSE bhavcopy.
-# - After the U.S. close (23:40 UTC, Mon–Fri): fetch Alpha Vantage daily bars.
-# - On every push to main and on manual "Run workflow": rebuild the site.
+# Runs every 2 hours on weekdays (plus early Saturday UTC for Friday's U.S. close),
+# on every push to main, and on manual "Run workflow". GitHub often starts scheduled
+# runs late, so frequent slots keep the site close to the latest close.
 #
-# Indian stocks: real NSE end-of-day data. Every NSE equity trading at or above
-# NSE_AUTO_MIN_PRICE is added automatically. Each run also spends up to
-# DEEP_BACKFILL_MINUTES walking NSE's archive further back (towards 2000), so the
-# "ALL" chart fills in over a few runs. Splits, bonuses and demergers are detected
-# from NSE's own adjusted previous close and the history is adjusted for them.
-# NSE indexes (NIFTY 50, Bank, IT...) are real; SENSEX is estimated from NIFTY 50.
-# U.S. stocks and international indexes: simulated prices (clearly labelled in the app).
+# - Indian stocks: NSE end-of-day bhavcopy (published a few hours after the 15:30 IST close).
+#   Splits, bonuses and demergers are detected and the history is adjusted for them.
+# - U.S. stocks and world indexes: Yahoo Finance daily prices, plus 5-minute prices for the
+#   latest (or current) trading day.
 name: Update prices & deploy site
 
 on:
@@ -18,8 +15,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "40 14 * * 1-5"
-    - cron: "40 23 * * 1-5"  # catches bhavcopies NSE publishes late
+    - cron: "17 */2 * * 1-5"
+    - cron: "17 1,3 * * 6"  # Friday's U.S. close
 
 permissions:
   contents: write

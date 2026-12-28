@@ -359,6 +359,13 @@ const RANGE_DAYS: Record<string, number | null> = { "1D": 1, "1W": 7, "1M": 31, 
  *   d0 first date, dd day gaps, c closes for every row; o/h/l/v only for the daily
  *   tail starting at row n (older rows are one close per week).
  */
+/** Regular trading hours (local minutes from midnight) by exchange time zone, for the 1D chart's axis. */
+const SESSIONS: Record<string, [number, number]> = {
+  "America/New_York": [570, 960], "America/Toronto": [570, 960], "America/Sao_Paulo": [600, 1020],
+  "Asia/Kolkata": [555, 930], "Asia/Calcutta": [555, 930], "Asia/Tokyo": [540, 930], "Asia/Hong_Kong": [570, 960],
+  "Asia/Shanghai": [570, 900], "Asia/Seoul": [540, 930], "Australia/Sydney": [600, 960],
+  "Europe/London": [480, 990], "Europe/Berlin": [540, 1050], "Europe/Paris": [540, 1050],
+};
 interface IntradayFile { d: string; tz: string; m: number[]; c: number[]; pc: number | null }
 interface HistFile { source: string | null; d0: string | null; dd: number[]; c: number[]; n: number; o: number[]; h: number[]; l: number[]; v: number[] }
 function expandHistory(f: HistFile): PricePoint[] {
@@ -448,8 +455,26 @@ export const staticApi = {
           const c = String(f.c[i]);
           return { trade_date: `${f.d}T${hm(m)}`, open: c, high: c, low: c, close: c, volume: 0 };
         });
-        if (f.pc != null) pts.unshift({ ...pts[0], trade_date: `${f.d}T${hm(f.m[0] - 5)}`, open: String(f.pc), high: String(f.pc), low: String(f.pc), close: String(f.pc) });
-        return { stock_id: s.id, range, source: "yahoo_intraday", points: pts };
+        // Previous close, from the same daily prices as the quote so "change that day" agrees everywhere.
+        const q = s.quote;
+        // The day's official close (closing auction) replaces the last 5-minute price once it is known.
+        if (q?.snapshot_date === f.d && q.latest_close && pts.length) {
+          const lastPt = pts[pts.length - 1];
+          lastPt.close = lastPt.open = lastPt.high = lastPt.low = q.latest_close;
+        }
+        const prev = q?.snapshot_date === f.d ? q.previous_close : q?.snapshot_date && q.snapshot_date < f.d ? q.latest_close : f.pc != null ? String(f.pc) : null;
+        const session = SESSIONS[f.tz] ?? null;
+        let note: string | null = null;
+        const lastM = f.m[f.m.length - 1];
+        if (session && lastM + 5 < session[1] - 60) {
+          // Still trading today, or a short session (e.g. 13:00 close on Christmas Eve)?
+          const now = new Intl.DateTimeFormat("en-CA", { timeZone: f.tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+          const part = (t: string) => now.find((x) => x.type === t)?.value ?? "";
+          const today = `${part("year")}-${part("month")}-${part("day")}`;
+          const nowM = Number(part("hour")) * 60 + Number(part("minute"));
+          note = today === f.d && nowM < session[1] ? `Market open. Prices so far, up to ${hm(lastM)}.` : `The market closed early at ${hm(lastM)} that day.`;
+        }
+        return { stock_id: s.id, range, source: "yahoo_intraday", points: pts, session, note, prev_close: prev ?? null };
       } catch { /* fall back to the last two daily closes */ }
     }
     const f = await getJson<HistFile>(`history/${file}`);

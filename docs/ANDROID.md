@@ -1,4 +1,4 @@
-# StockSprout for Android
+# Papertrade for Android
 
 The Android app is the same app as the website, packaged with [Capacitor](https://capacitorjs.com/).
 It lives in `frontend/android/` and is built by GitHub Actions (`.github/workflows/android.yml`).
@@ -11,7 +11,7 @@ Every push to `main` builds a test APK and attaches it to the **android-latest**
 
 <https://github.com/gautamsmile-ui/stocksim/releases/tag/android-latest>
 
-Open that page on your Android phone, download `StockSprout-…-debug.apk`, and allow your browser to
+Open that page on your Android phone, download `Papertrade-…-debug.apk`, and allow your browser to
 "install unknown apps" when Android asks. It's a debug build, fine for testing but not for the Play Store.
 
 ## 2. Create your upload key (once)
@@ -36,12 +36,12 @@ Then add four repository secrets in GitHub → *Settings → Secrets and variabl
 | `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password if you pressed Enter) |
 
 Run the **Android app** workflow again (Actions → Android app → Run workflow). The release then also
-contains `StockSprout-1.0.N.aab`, the signed bundle for Google Play.
+contains `Papertrade-1.0.N.aab`, the signed bundle for Google Play.
 
 ## 3. Publish on Google Play
 
 1. Create a developer account at <https://play.google.com/console> (one-time US$25, identity check).
-2. **Create app**: name *StockSprout – Investing for Kids*, type *App*, *Free*.
+2. **Create app**: name *Papertrade – Stock Simulator*, type *App*, *Free*.
 3. New personal developer accounts must run a **closed test with at least 12 testers for 14 days**
    before production access. Upload the `.aab` to *Testing → Closed testing*, add testers' Gmail
    addresses (parents of friends, classmates' families…), and share the opt-in link.
@@ -64,7 +64,7 @@ contains `StockSprout-1.0.N.aab`, the signed bundle for Google Play.
 6. After the 14-day test, apply for production and roll out.
 
 Each new push builds a new `.aab` with a higher version code (the workflow run number), so you can upload updates directly.
-The Android package name is `io.github.gautamsmileui.stocksprout`; it can never change after the first upload.
+The Android package name is `io.github.gautamsmileui.stocksim`; it can never change after the first upload.
 
 ### Store listing text
 
@@ -72,7 +72,7 @@ The Android package name is `io.github.gautamsmileui.stocksprout`; it can never 
 > A stock market simulator for kids: virtual balance, real prices, no real money.
 
 **Full description:**
-> StockSprout is a stock market simulator for kids. Start with a virtual balance of 100,000 and buy shares of
+> Papertrade is a stock market simulator for kids. Start with a virtual balance of 100,000 and buy shares of
 > companies you know: Apple, Nike, Disney, Roblox, Nestlé India, TCS and 2,000 more.
 >
 > • Real prices from India and the U.S., updated every trading day, plus indexes like NIFTY 50, SENSEX and S&P 500
@@ -82,7 +82,7 @@ The Android package name is `io.github.gautamsmileui.stocksprout`; it can never 
 > • No ads, no payments, no chat. Profiles are just a nickname, saved on the device
 > • Light and dark mode
 >
-> For parents and teachers: StockSprout is a simulation with a virtual balance. There is no real money, no brokerage
+> For parents and teachers: Papertrade is a simulation with a virtual balance. There is no real money, no brokerage
 > account and nothing to buy. Nothing in the app is investment advice; see the Disclaimer page in the app.
 
 ## Building locally (optional)

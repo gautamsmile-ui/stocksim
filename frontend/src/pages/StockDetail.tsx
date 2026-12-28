@@ -39,9 +39,11 @@ export default function StockDetail() {
   const last = pts[pts.length - 1];
   const rangeHigh = pts.length ? Math.max(...pts.map((p) => Number(p.high))) : null;
   const rangeLow = pts.length ? Math.min(...pts.map((p) => Number(p.low))) : null;
-  const rangeReturn = pts.length > 1 ? ((Number(last.close) - Number(pts[0].close)) / Number(pts[0].close)) * 100 : null;
-  const h = holding.data;
   const intraday = history.data?.source === "yahoo_intraday";
+  const prevClose = intraday && history.data?.prev_close ? Number(history.data.prev_close) : null;
+  const base = prevClose ?? (pts.length ? Number(pts[0].close) : null);
+  const rangeReturn = base && pts.length && (prevClose || pts.length > 1) ? ((Number(last.close) - base) / base) * 100 : null;
+  const h = holding.data;
 
   return (
     <div className="space-y-4">
@@ -85,7 +87,7 @@ export default function StockDetail() {
                 ))}
               </div>
             </div>
-            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} /> : <Empty>No price history yet.</Empty>}
+            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} session={history.data?.session} prevClose={prevClose} /> : <Empty>No price history yet.</Empty>}
             {pts.length > 0 && (
               <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4">
                 <div><dt className="text-slate-500">Highest</dt><dd className="font-bold tabular-nums">{points(rangeHigh)}</dd></div>
@@ -95,6 +97,7 @@ export default function StockDetail() {
                   <dd className="font-bold tabular-nums">{intraday ? last.trade_date.slice(11) : range === "ALL" ? date(pts[0].trade_date) : last.volume.toLocaleString("en-US")}</dd></div>
               </dl>
             )}
+            {intraday && history.data?.note && <p className="mt-2 text-xs font-semibold text-slate-500">{history.data.note}</p>}
             {history.data?.source && (
               <p className="mt-2 text-xs text-slate-400">Prices from: {SOURCES[history.data.source] ?? history.data.source}</p>
             )}
