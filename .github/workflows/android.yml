@@ -85,7 +85,12 @@ jobs:
           gh release delete android-latest --yes --cleanup-tag || true
           files=("$RUNNER_TEMP"/Dyscalc-*.apk)
           [ "$HAS_KEYSTORE" = "true" ] && files+=("$RUNNER_TEMP"/Dyscalc-*.aab)
-          gh release create android-latest "${files[@]}" --target "$GITHUB_SHA" --prerelease \
+          # Push the tag with git first: letting the releases API create it was refused (HTTP 403)
+          # for some commits, while a git tag push with the same token works.
+          git push -q --delete origin android-latest 2>/dev/null || true
+          git tag -f android-latest "$GITHUB_SHA"
+          git push -q origin android-latest
+          gh release create android-latest "${files[@]}" --verify-tag --prerelease \
             --title "Dyscalc Android ${ANDROID_VERSION_NAME}" \
             --notes "Latest Android build from ${GITHUB_SHA::7}. Install the .apk on your phone to try the app (allow installing from your browser when Android asks). The .aab file, when present, is the signed bundle to upload to Google Play."
           echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/tag/android-latest" >> "$GITHUB_STEP_SUMMARY"
