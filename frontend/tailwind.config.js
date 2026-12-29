@@ -45,7 +45,7 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
-      fontFamily: { sans: ["Verdana", "DejaVu Sans", "Tahoma", "Segoe UI", "Roboto", "Arial", "sans-serif"] },
+      fontFamily: { sans: ["Lexend Variable", "Lexend", "Verdana", "Arial", "sans-serif"] },
       colors: {
         slate: scale("slate", SHADES),
         ...Object.fromEntries(TINTED.map((n) => [n, scale(n, SHADES)])),

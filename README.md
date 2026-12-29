@@ -1,4 +1,4 @@
-# Plain Stocks — practice investing, in plain words
+# Dyscalc — stock market practice made for dyscalculia
 
 A stock market practice app for people who find numbers hard, including people with **dyscalculia**.
 Players start with **₹100,000 of pretend money** and buy real **Indian (NSE)** and **U.S. (NASDAQ/NYSE)** companies
@@ -6,7 +6,7 @@ and **market indexes** at **real prices**. U.S. prices are converted to rupees a
 
 The app avoids percentages and +/− signs everywhere. Changes are described in words ("Went up a little",
 "about twice as much", "₹4 more for every ₹100"), money is rounded to whole rupees, and share counts are
-shown as "about 8 shares" or "part of 1 share". The font is plain Verdana. The exact numbers are still
+shown as "about 8 shares" or "part of 1 share". The font is Lexend, designed for easier reading. The exact numbers are still
 stored and used for every calculation; only the wording on screen changes (see `frontend/src/lib/plain.ts`).
 
 Runs on the web and as an **Android app** (see [docs/ANDROID.md](docs/ANDROID.md)), with light and dark themes.

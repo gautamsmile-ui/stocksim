@@ -5,7 +5,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 // and profiles/portfolios are stored on the device.
 const config: CapacitorConfig = {
   appId: "io.github.gautamsmileui.stocksim",
-  appName: "Plain Stocks",
+  appName: "Dyscalc",
   webDir: "dist",
   android: {
     allowMixedContent: false,

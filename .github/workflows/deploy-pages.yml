@@ -1,4 +1,4 @@
-# Publishes the GitHub Pages edition of Plain Stocks and refreshes prices.
+# Publishes the GitHub Pages edition of Dyscalc and refreshes prices.
 #
 # Runs every 2 hours on weekdays (plus early Saturday UTC for Friday's U.S. close),
 # on every push to main, and on manual "Run workflow". GitHub often starts scheduled

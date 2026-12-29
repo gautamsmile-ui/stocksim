@@ -1,4 +1,4 @@
-# Plain Stocks for Android
+# Dyscalc for Android
 
 The Android app is the same app as the website, packaged with [Capacitor](https://capacitorjs.com/).
 It lives in `frontend/android/` and is built by GitHub Actions (`.github/workflows/android.yml`).
@@ -11,7 +11,7 @@ Every push to `main` builds a test APK and attaches it to the **android-latest**
 
 <https://github.com/gautamsmile-ui/stocksim/releases/tag/android-latest>
 
-Open that page on your Android phone, download `PlainStocks-…-debug.apk`, and allow your browser to
+Open that page on your Android phone, download `Dyscalc-…-debug.apk`, and allow your browser to
 "install unknown apps" when Android asks. It's a debug build, fine for testing but not for the Play Store.
 
 ## 2. Create your upload key (once)
@@ -36,12 +36,12 @@ Then add four repository secrets in GitHub → *Settings → Secrets and variabl
 | `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password if you pressed Enter) |
 
 Run the **Android app** workflow again (Actions → Android app → Run workflow). The release then also
-contains `PlainStocks-1.0.N.aab`, the signed bundle for Google Play.
+contains `Dyscalc-1.0.N.aab`, the signed bundle for Google Play.
 
 ## 3. Publish on Google Play
 
 1. Create a developer account at <https://play.google.com/console> (one-time US$25, identity check).
-2. **Create app**: name *Plain Stocks – Practice Investing*, type *App*, *Free*.
+2. **Create app**: name *Dyscalc – Stock Practice for Dyscalculia*, type *App*, *Free*.
 3. New personal developer accounts must run a **closed test with at least 12 testers for 14 days**
    before production access. Upload the `.aab` to *Testing → Closed testing*, add testers' Gmail
    addresses (parents of friends, classmates' families…), and share the opt-in link.
@@ -69,21 +69,21 @@ The Android package name is `io.github.gautamsmileui.stocksim`; it can never cha
 ### Store listing text
 
 **Short description (80 chars max):**
-> Practise investing with pretend money. Changes in words, not percentages.
+> Stock market practice for dyscalculia: changes in words, not percentages.
 
 **Full description:**
-> Plain Stocks lets you practise buying and selling shares with ₹100,000 of pretend money, using real prices
-> from India and the USA. It is made for people who find numbers hard, including people with dyscalculia.
+> Dyscalc lets you practise buying and selling shares with ₹100,000 of pretend money, using real prices
+> from India and the USA. It is made for people with dyscalculia and anyone who finds numbers hard.
 >
 > • No percentages and no plus or minus signs: changes are described in words, like "Went up a little"
 >   or "₹4 more for every ₹100"
 > • Amounts are rounded to whole rupees, and shares are shown as "about 8 shares" or "part of 1 share"
 > • Buy by typing how many rupees to spend; sell all, half or a quarter
 > • Real prices for Indian and U.S. companies and indexes like NIFTY 50 and S&P 500
-> • A simple, clear font, light and dark mode
+> • Lexend, a font designed for easy reading, plus light and dark mode
 > • No ads, no payments. Your profile is saved only on your device
 >
-> Plain Stocks is for practice only. The money is not real and cannot be taken out. Nothing in the app tells
+> Dyscalc is for practice only. The money is not real and cannot be taken out. Nothing in the app tells
 > you what to buy; see "About this app" in the app.
 
 ## Building locally (optional)
