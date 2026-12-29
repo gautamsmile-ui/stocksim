@@ -77,7 +77,7 @@ export function ThemePicker() {
     <div className="inline-flex rounded-lg bg-slate-100 p-1 text-sm" role="radiogroup" aria-label="Theme">
       {opts.map(([m, label]) => (
         <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
-          className={`rounded-md px-3 py-1.5 ${mode === m ? "bg-surface shadow-sm ring-1 ring-slate-200" : "text-slate-500"}`}>
+          className={`rounded-md px-3 py-1.5 ${mode === m ? "bg-surface font-bold shadow-sm ring-1 ring-slate-300" : "text-slate-700"}`}>
           {label}
         </button>
       ))}

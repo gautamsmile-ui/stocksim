@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { date, dateTime } from "../lib/format";
-import { aheadBehind, amount, changeSentence, direction, gainDirection, sharesWords, toneOf, arrow } from "../lib/plain";
+import { aheadBehind, amount, changeSentence, cueWords, direction, gainDirection, holdingSummary, sharesHint, sharesWords, toneOf } from "../lib/plain";
 import { isUnusualMove } from "../lib/tradingConfig";
-import { Change, Empty, ErrorBox, ExchangeBadge, Spinner, UnreliableBadge } from "../components/ui";
-import PriceChart from "../components/PriceChart";
+import { Change, CompareBars, Empty, ErrorBox, ExchangeBadge, Explain, RangeBar, Say, Spinner, StatCard, UnreliableBadge, rangeWords } from "../components/ui";
+import PriceChart, { chartWords } from "../components/PriceChart";
 import TradePanel from "../components/TradePanel";
 import TransactionsTable from "../components/TransactionsTable";
 import SellDialog from "../components/SellDialog";
@@ -23,6 +23,16 @@ const SOURCES: Record<string, string> = {
   alpha_vantage: "Alpha Vantage",
   demo: "practice prices (not real market data)",
 };
+
+function Box({ label, value, note }: { label: string; value: ReactNode; note: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 p-4">
+      <div className="text-sm font-bold text-slate-600">{label}</div>
+      <div className="mt-1 text-lg font-extrabold tabular-nums">{value}</div>
+      <p className="mt-1 text-sm text-slate-600">{note}</p>
+    </div>
+  );
+}
 
 export default function StockDetail() {
   const { exchange = "", symbol = "" } = useParams();
@@ -44,8 +54,6 @@ export default function StockDetail() {
   const rangeLow = pts.length ? Math.min(...pts.map((p) => Number(p.low))) : null;
   const intraday = history.data?.source === "yahoo_intraday";
   const prevClose = intraday && history.data?.prev_close ? Number(history.data.prev_close) : null;
-  const base = prevClose ?? (pts.length ? Number(pts[0].close) : null);
-  const rangeReturn = base && pts.length && (prevClose || pts.length > 1) ? ((Number(last.close) - base) / base) * 100 : null;
   const h = holding.data;
   // The change under the price follows the chosen range: the last day for "1 day", otherwise
   // the latest price compared with the first price of the range.
@@ -59,136 +67,150 @@ export default function StockDetail() {
       ? ((Number(s.quote.latest_close) - Number(from.close)) / Number(from.close)) * 100
       : null;
 
+  const priceText = amount(s.quote.latest_close, s.currency);
+  const rupees = s.currency !== "INR" && s.fx ? amount(Number(s.quote.latest_close) * Number(s.fx.rate)) : null;
+  // The price the change is measured from: the day before (1 day), or the first price of the range.
+  const fromPrice = daily ? s.quote.previous_close : from?.close ?? null;
+  const fromLabel = daily ? "The day before" : from ? `On ${date(from.trade_date.slice(0, 10))}` : "";
+  const headDir = direction(headPct);
+  const chartText = chartWords(pts, { intraday, prevClose, currency: s.currency, over: overLabel, name: s.company_name });
+  const lt = s.last_trade;
+  const ltSame = lt && Number(lt.price) === Number(s.quote.latest_close);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Link to="/markets" className="text-sm font-bold text-brand-700 hover:underline">← Find shares</Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl">{s.symbol}</h1>
-            <ExchangeBadge exchange={s.exchange} />
-            {!s.is_active && <span className="pill bg-slate-200 text-slate-600">Cannot be bought now</span>}
-            {s.source === "demo" && <span className="pill bg-amber-100 text-amber-800">Practice prices</span>}
-          </div>
-          <p className="font-semibold text-slate-600">{s.company_name}</p>
-          {s.exchange === "INDEX" && (
-            <p className="mt-1 max-w-xl rounded-xl bg-teal-50 px-3 py-1.5 text-xs text-teal-800">
-              This is an index: one number that shows how a group of big companies is doing together. In this app, 1 unit costs the same as that number.
-              {s.derived_from && ` This number is worked out from ${s.derived_from}, so it is close to, but not the same as, the official one.`}
-              {s.source === "demo" && " This number is made up for practice."}
-            </p>
-          )}
-          <p className="text-xs text-slate-500">
-            {s.sector ?? (s.exchange === "INDEX" ? "Index" : "Company")}
-          </p>
+      <header>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl">{s.symbol}</h1>
+          <ExchangeBadge exchange={s.exchange} />
+          {!s.is_active && <span className="pill bg-slate-200 text-slate-700">Cannot be bought now</span>}
+          {s.source === "demo" && <span className="pill bg-amber-100 text-amber-900">Practice prices</span>}
         </div>
-        <div className="text-right">
-          <div className="text-xs text-slate-500">Price of 1 share{s.last_trade ? " (official closing price)" : ""}</div>
-          <div className="text-3xl font-extrabold tabular-nums">{amount(s.quote.latest_close, s.currency)}</div>
-          {s.currency !== "INR" && s.fx !== undefined && (
-            <div className="text-sm font-semibold text-slate-600">
-              {s.fx ? `That is about ${amount(Number(s.quote.latest_close) * Number(s.fx.rate))} in rupees` : "Dollar to rupee rate missing right now"}
+        <p className="font-semibold text-slate-700">{s.company_name}</p>
+        <p className="text-sm text-slate-600">{s.sector ?? (s.exchange === "INDEX" ? "Index" : "Company")}</p>
+        {s.exchange === "INDEX" && (
+          <p className="mt-2 max-w-xl rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-900">
+            This is an index: one number that shows how a group of big companies is doing together. In this app, 1 unit costs the same as that number.
+            {s.derived_from && ` This number is worked out from ${s.derived_from}, so it is close to, but not the same as, the official one.`}
+            {s.source === "demo" && " This number is made up for practice."}
+          </p>
+        )}
+      </header>
+
+      <section aria-labelledby="price-h" className="space-y-4">
+        <h2 id="price-h" className="text-lg">The price</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <StatCard
+            label={`Price of 1 share${lt ? " (official closing price)" : ""}`}
+            value={<>{priceText}{rupees && <span className="block text-base font-bold text-slate-600">{rupees} in rupees</span>}</>}
+            sub={`This is the price at the end of trading on ${date(s.quote.snapshot_date)}. It is the price used when you buy or sell here.`}
+            hint={rupees && s.fx ? `The rupee price uses the dollar to rupee rate: $1 is ${amount(s.fx.rate)}${s.fx.as_of ? ` (rate from ${dateTime(s.fx.as_of)})` : ""}.` : undefined}
+            speak={`Price of 1 share: ${priceText}${rupees ? `, which is ${rupees} in rupees` : ""}. Price from ${date(s.quote.snapshot_date)}.`}
+          />
+          <div className="card flex flex-col gap-2 p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-sm font-bold text-slate-600">{daily ? "Compared with the day before" : overLabel}</div>
+              {fromPrice && <Say label="The change" text={`${cueWords(headPct)}. ${changeSentence(headPct)}. ${fromLabel} 1 share cost ${amount(fromPrice, s.currency)}. Now it costs ${priceText}.`} />}
+            </div>
+            {!daily && history.isLoading ? (
+              <p className="text-sm text-slate-600">Working out the change…</p>
+            ) : fromPrice ? (
+              <>
+                <Change pct={headPct} long className="text-base" />
+                <CompareBars
+                  rows={[
+                    { label: fromLabel, value: Number(fromPrice), text: amount(fromPrice, s.currency), tone: "bg-slate-400" },
+                    { label: "Now", value: Number(s.quote.latest_close), text: priceText, tone: headDir === "down" ? "bg-rose-600" : headDir === "up" ? "bg-emerald-600" : "bg-slate-600" },
+                  ]}
+                  caption={headDir === "up" ? "The bar for now is longer: 1 share costs more than it did."
+                    : headDir === "down" ? "The bar for now is shorter: 1 share costs less than it did."
+                    : "The bars are about the same length: the price hardly changed."}
+                />
+              </>
+            ) : (
+              <p className="text-sm text-slate-600">There are not enough past prices for this time yet.</p>
+            )}
+          </div>
+          {lt && (
+            <div className="card flex flex-col gap-1.5 p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-bold text-slate-600">Last trade of the day</div>
+                <Say label="Last trade of the day" text={`Last trade of the day: ${amount(lt.price, s.currency)}`} />
+              </div>
+              <div className="text-2xl font-extrabold tabular-nums">{amount(lt.price, s.currency)}</div>
+              <p className="text-sm text-slate-600">
+                {ltSame ? "This is the same as the closing price."
+                  : "This is the price of the very last trade that day. Google and many other websites show this one. The official closing price is worked out by the stock exchange from the last half hour of trading, so the two can be different."}
+              </p>
             </div>
           )}
-          <div className="text-xs text-slate-500">Price from {date(s.quote.snapshot_date)}</div>
-          {daily ? (
-            <>
-              <Change pct={s.quote.change_percent} long className="text-sm font-semibold" />
-              <div className="text-xs text-slate-500">compared with the day before ({amount(s.quote.previous_close, s.currency)})</div>
-            </>
-          ) : history.isLoading ? (
-            <div className="text-sm text-slate-500">Working out the change…</div>
-          ) : from ? (
-            <>
-              <div className="text-xs font-semibold text-slate-500">
-                {overLabel}
-              </div>
-              <Change pct={headPct} long className="text-sm font-semibold" />
-              <div className="text-xs text-slate-500">compared with {amount(from.close, s.currency)} on {date(from.trade_date.slice(0, 10))}</div>
-            </>
-          ) : (
-            <div className="text-sm text-slate-500">Not enough past prices for this time.</div>
-          )}
-          {s.last_trade && (() => {
-            const last = Number(s.last_trade.price);
-            const prev = Number(s.quote.previous_close);
-            const same = Math.round(last) === Math.round(Number(s.quote.latest_close));
-            const pct = prev > 0 ? ((last - prev) / prev) * 100 : null;
-            return (
-              <div className="mt-2 ml-auto max-w-xs rounded-xl bg-slate-50 px-3 py-2 text-left text-sm">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-slate-500">Last trade of the day</span>
-                  <span className="font-bold tabular-nums">{amount(last, s.currency)}</span>
-                </div>
-                {same ? (
-                  <p className="text-xs text-slate-500">Same as the closing price above.</p>
-                ) : (
-                  <>
-                    {pct !== null && daily && <Change pct={pct} long className="text-xs font-semibold" />}
-                    <p className="mt-1 text-xs text-slate-500">
-                      Google and many other websites show this price. The price above is the official closing price
-                      from the stock exchange, and it is the one used when you buy or sell here.
-                    </p>
-                  </>
-                )}
-              </div>
-            );
-          })()}
-          {s.currency !== "INR" && s.fx && (
-            <div className="text-xs text-slate-500">$1 = {amount(s.fx.rate)} {s.fx.as_of ? `(rate from ${dateTime(s.fx.as_of)})` : ""}</div>
-          )}
-          {isUnusualMove(s.quote.change_percent) && (
-            <div className="mt-1 flex justify-end"><UnreliableBadge /></div>
-          )}
         </div>
-      </div>
+        {isUnusualMove(s.quote.change_percent) && <UnreliableBadge />}
+        <div className="extra grid gap-2 sm:grid-cols-2">
+          <Explain term="price" />
+          <Explain term={s.exchange === "INDEX" ? "index" : "share"} />
+        </div>
+      </section>
 
       {selling && portfolio.data && <SellDialog holding={selling} available={portfolio.data.available_points} onClose={() => setSelling(null)} />}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="min-w-0 space-y-4 lg:col-span-2">
-          <div className="card">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg">How the price changed <span className="text-sm font-semibold text-slate-500">({intraday ? `every 5 minutes on ${date(pts[0]?.trade_date.slice(0, 10))}` : range === "1D" ? "the last two days" : ["5Y", "ALL"].includes(range) ? "one price a week, then one a day for the last 2 years" : "one price a day"})</span></h2>
-              <div className="flex overflow-x-auto rounded-lg bg-slate-100 p-1 text-xs font-medium">
-                {RANGES.map((r) => (
-                  <button key={r} onClick={() => setRange(r)} className={`rounded-md px-2.5 py-1 ${range === r ? "bg-surface shadow-sm" : "text-slate-500"}`}>{RANGE_LABEL[r] ?? r}</button>
-                ))}
-              </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <section className="card p-5 sm:p-6" aria-labelledby="chart-h">
+            <h2 id="chart-h" className="text-lg">How the price changed</h2>
+            <p className="mb-3 text-sm text-slate-600">
+              {intraday ? `Prices every 5 minutes on ${date(pts[0]?.trade_date.slice(0, 10))}.` : range === "1D" ? "The last two days." : ["5Y", "ALL"].includes(range) ? "One price a week, then one a day for the last 2 years." : "One price for each trading day."} Choose how far back to look:
+            </p>
+            <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="How far back to look">
+              {RANGES.map((r) => (
+                <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}
+                  className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${range === r ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
+                  {RANGE_LABEL[r] ?? r}
+                </button>
+              ))}
             </div>
-            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? <PriceChart data={pts} intraday={intraday} session={history.data?.session} prevClose={prevClose} currency={s.currency} /> : <Empty>No past prices yet.</Empty>}
-            {pts.length > 0 && (
-              <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-slate-500">Highest price</dt><dd className="font-bold tabular-nums">{amount(rangeHigh, s.currency)}</dd></div>
-                <div><dt className="text-slate-500">Lowest price</dt><dd className="font-bold tabular-nums">{amount(rangeLow, s.currency)}</dd></div>
-                <div className="col-span-2"><dt className="text-slate-500">{overLabel}</dt>
-                  <dd className={`font-bold ${toneOf(direction(rangeReturn))}`}><span aria-hidden="true">{arrow(direction(rangeReturn))} </span>{changeSentence(rangeReturn)}</dd></div>
-              </dl>
+            {history.isLoading ? <Spinner /> : history.error ? <ErrorBox error={history.error} /> : pts.length ? (
+              <figure>
+                <PriceChart data={pts} intraday={intraday} session={history.data?.session} prevClose={prevClose} currency={s.currency} />
+                <figcaption className="mt-3 text-base font-semibold text-slate-700">{chartText.caption}</figcaption>
+                <p className="sr-only">{chartText.summary}</p>
+              </figure>
+            ) : <Empty>No past prices yet.</Empty>}
+            {pts.length > 0 && rangeHigh !== null && rangeLow !== null && (
+              <div className="mt-5 border-t border-slate-200 pt-4">
+                <h3 className="text-base font-bold">Lowest and highest price</h3>
+                <RangeBar low={rangeLow} high={rangeHigh} value={Number(last.close)}
+                  lowText={amount(rangeLow, s.currency)} highText={amount(rangeHigh, s.currency)}
+                  caption={`${intraday ? "Through this day" : overLabel}, the price moved between the lowest and the highest price shown. The dot is the latest price. ${rangeWords(rangeLow, rangeHigh, Number(last.close))}`} />
+              </div>
             )}
-            {intraday && history.data?.note && <p className="mt-2 text-xs font-semibold text-slate-500">{history.data.note}</p>}
+            {intraday && history.data?.note && <p className="mt-3 text-sm font-semibold text-slate-600">{history.data.note}</p>}
             {history.data?.source && (
-              <p className="mt-2 text-xs text-slate-400">Prices from: {SOURCES[history.data.source] ?? history.data.source}</p>
+              <p className="extra mt-3 text-sm text-slate-600">Prices from: {SOURCES[history.data.source] ?? history.data.source}</p>
             )}
-          </div>
+          </section>
 
           {h && (
-            <div className="card">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-lg">Your {s.symbol} shares</h2>
-                <button className="btn-danger px-3 py-1.5" onClick={() => setSelling(h)}>Sell</button>
+            <section className="card p-5 sm:p-6" aria-labelledby="yours-h">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <h2 id="yours-h" className="text-lg">Your {s.symbol} shares</h2>
+                <button className="btn-danger px-4 py-2" onClick={() => setSelling(h)}>Sell</button>
               </div>
-              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                <div><dt className="text-slate-500">You have</dt><dd className="font-bold">{sharesWords(h.quantity)}</dd></div>
-                <div><dt className="text-slate-500">You paid</dt><dd className="font-bold tabular-nums">{amount(h.cost_basis_points)}</dd></div>
-                <div><dt className="text-slate-500">Worth now</dt><dd className="font-bold tabular-nums">{amount(h.market_value_points)}</dd></div>
-                <div><dt className="text-slate-500">If you sold now</dt>
-                  <dd className={`font-bold ${toneOf(gainDirection(h.unrealized_pnl_points))}`}>{aheadBehind(h.unrealized_pnl_points)}</dd></div>
-              </dl>
-            </div>
+              <p className={`mb-4 font-bold ${toneOf(gainDirection(h.unrealized_pnl_points))}`}>{holdingSummary(h.unrealized_pnl_percent)}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Box label="You have" value={sharesWords(h.quantity)} note={sharesHint(h.quantity) ? `That is ${sharesHint(h.quantity)}.` : "The number of shares you own."} />
+                <Box label="You paid" value={amount(h.cost_basis_points)} note="All the money you spent on these shares." />
+                <Box label="Worth now" value={amount(h.market_value_points)} note={`What they are worth at the price from ${date(h.price_date)}.`} />
+                <Box label="If you sold now" value={<span className={toneOf(gainDirection(h.unrealized_pnl_points))}>{aheadBehind(h.unrealized_pnl_points)}</span>}
+                  note="Ahead means you would get back more than you paid. Behind means less." />
+              </div>
+            </section>
           )}
 
           {txns.data && txns.data.items.length > 0 && (
-            <div className="card">
-              <h2 className="mb-3 text-lg">When you bought and sold {s.symbol}</h2>
+            <div className="card extra p-5 sm:p-6">
+              <h2 className="text-lg">When you bought and sold {s.symbol}</h2>
+              <p className="mb-3 text-sm text-slate-600">Each line is one time you bought or sold. The newest is first.</p>
               <TransactionsTable items={txns.data.items} compact />
             </div>
           )}

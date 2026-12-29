@@ -12,7 +12,7 @@ import type {
   PricePoint, Stock, StockHistory, TokenResponse, Transaction, User,
 } from "./types";
 import { TRADING_RULES, closeTimeUtc, isUnusualMove } from "./tradingConfig";
-import { fractionWords } from "./plain";
+import { amount as plainAmount, fractionWords } from "./plain";
 
 // ------------------------------------------------------------------ fixed point (scale 1e8)
 const S = 100_000_000n;
@@ -98,7 +98,8 @@ async function requireFx(s: Stock): Promise<Fx> {
 }
 /** Native price (1e-8 units) converted to the balance currency. */
 const toBase = (native: bigint, fx: Fx) => roundDiv(native * fx.rate, S);
-const money = (u: bigint) => { const n = Number(fmt(u, 2)); const dp = n >= 100 ? 0 : 2; return `₹${n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`; };
+/** Exact rupee amount for messages: every stored decimal place, at least 2 ("₹25,000.00", "₹5,012.3456"). */
+const money = (u: bigint) => plainAmount(fmt(u, 8));
 
 /** When the stock's latest price was set: that day's close in the exchange's time zone. */
 const CURRENCY_TZ: Record<string, string> = {
@@ -117,7 +118,7 @@ async function stockByKey(): Promise<Map<string, RawStock>> {
 }
 async function stockById(id: number): Promise<RawStock> {
   const s = (await allStocks()).find((x) => x.id === id);
-  if (!s) throw new ApiError(404, "Stock not found");
+  if (!s) throw new ApiError(404, "We could not find that company. Please go back to Find shares and choose it again.");
   return s;
 }
 
@@ -382,9 +383,9 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
   if (priceBase <= 0n) throw new ApiError(409, `No valid price for ${s.symbol}`);
   let qty: bigint, total: bigint;
   if (body.amount_points !== undefined) {
-    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
+    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Please use at most 4 numbers after the dot, like 5000.50.");
     const budget = q4(parse(body.amount_points)) - COMMISSION;
-    if (budget <= 0n) throw new ApiError(422, "Please type an amount more than ₹0");
+    if (budget <= 0n) throw new ApiError(422, "Please type an amount bigger than ₹0, like 1000.");
     qty = (budget * S) / priceBase; // floor to 1e-8 of a share
     total = budget + COMMISSION; // an amount order spends exactly that amount
   } else {
@@ -392,7 +393,7 @@ async function buy(body: { stock_id: number; amount_points?: string; quantity?: 
     qty = parse(body.quantity!);
     total = mulQ4(qty, priceBase) + COMMISSION;
   }
-  if (qty <= 0n) throw new ApiError(422, "That amount is too small to buy any part of a share");
+  if (qty <= 0n) throw new ApiError(422, "That amount is too small to buy any part of a share. Please type a bigger amount.");
   const cash = parse(p.current);
   if (total > cash) throw new ApiError(422, `You don't have enough money. This needs ${money(total)}, and you have ${money(cash)}.`);
 
@@ -444,9 +445,9 @@ async function sell(body: { stock_id: number; quantity?: string; amount_points?:
   let qty: bigint, proceeds: bigint;
   if (body.sell_all) { qty = owned; proceeds = mulQ4(qty, priceBase) - COMMISSION; }
   else if (body.amount_points !== undefined) {
-    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Amount: at most 4 decimal places");
+    if (decimals(body.amount_points) > 4) throw new ApiError(422, "Please use at most 4 numbers after the dot, like 5000.50.");
     const amount = q4(parse(body.amount_points));
-    if (amount <= 0n) throw new ApiError(422, "Please type an amount more than ₹0");
+    if (amount <= 0n) throw new ApiError(422, "Please type an amount bigger than ₹0, like 1000.");
     qty = ((amount + COMMISSION) * S) / priceBase;
     if (qty > owned) throw new ApiError(422, `Your ${s.symbol} shares are only worth ${money(mulQ4(owned, priceBase))}`);
     proceeds = amount;

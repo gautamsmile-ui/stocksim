@@ -10,10 +10,14 @@ const PERKS = [
   "No real money, no payments, no ads",
 ];
 
+const LAST_KEY = "stocksim.lastLogin";
+
 export default function Login() {
   const { user, login, register } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">("signup");
-  const [email, setEmail] = useState("");
+  // Pre-fill the nickname last used on this device (never the password).
+  const remembered = (() => { try { return localStorage.getItem(LAST_KEY) ?? ""; } catch { return ""; } })();
+  const [mode, setMode] = useState<"login" | "signup">(remembered ? "login" : "signup");
+  const [email, setEmail] = useState(remembered);
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +33,9 @@ export default function Login() {
     try {
       if (mode === "login") await login(email, password);
       else await register(email, password, STATIC_MODE ? name || email : name);
+      try { localStorage.setItem(LAST_KEY, email.trim()); } catch { /* private mode */ }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "That did not work. Please check your nickname and password, and try again.");
     } finally { setBusy(false); }
   };
 
@@ -77,7 +82,7 @@ export default function Login() {
                 value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "signup" ? (STATIC_MODE ? 4 : 8) : 1} />
               {mode === "signup" && <p className="mt-1 text-xs text-slate-500">{STATIC_MODE ? "At least 4 letters or numbers." : "At least 8 letters or numbers."}</p>}
             </div>
-            {error && <div className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
+            {error && <div className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">{error}</div>}
             <button className="btn-primary w-full py-2.5 text-base" disabled={busy}>
               {busy ? "Please wait…" : mode === "login" ? "Log in" : "Start"}
             </button>

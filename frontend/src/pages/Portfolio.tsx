@@ -3,8 +3,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { stockPath } from "../lib/format";
-import { aheadBehind, amount, arrow, gainDirection, sharesWords, sinceStart, toneOf } from "../lib/plain";
-import { Empty, ErrorBox, ExchangeBadge, Pagination, Spinner, StatCard } from "../components/ui";
+import { aheadBehind, amount, gainDirection, holdingSummary, sharesHint, sharesWords, sinceStart, toneOf } from "../lib/plain";
+import { DirIcon, Empty, ErrorBox, ExchangeBadge, Explain, Pagination, Spinner, StatCard } from "../components/ui";
 import AllocationChart from "../components/AllocationChart";
 import TransactionsTable from "../components/TransactionsTable";
 import SellDialog from "../components/SellDialog";
@@ -30,74 +30,87 @@ export default function Portfolio() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl">My shares</h1>
-        <p className="text-slate-500">Everything you own, and what it is worth at the latest price. When you sell, the money goes back to "Money you can use".</p>
+        <p className="text-slate-600">Everything you own, and what it is worth at the latest price. When you sell, the money goes back to "Money you can use".</p>
       </div>
       {selling && <SellDialog holding={selling} available={p.available_points} onClose={() => setSelling(null)} />}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Everything together" value={amount(p.total_value_points)}
-          sub={<span className={toneOf(gainDirection(p.total_return_points))}>{sinceStart(p.total_return_points)}</span>} />
-        <StatCard label="Money you can use" value={amount(p.available_points)} />
-        <StatCard label="Money in shares" value={amount(p.holdings_value_points)} sub={`You paid ${amount(p.invested_points)}`} />
-        <StatCard label="If you sold your shares now" value={<span className={toneOf(gainDirection(p.unrealized_pnl_points))}>{aheadBehind(p.unrealized_pnl_points)}</span>} />
-        <StatCard label="Shares you already sold" value={<span className={toneOf(gainDirection(p.realized_pnl_points))}>{aheadBehind(p.realized_pnl_points)}</span>} />
-      </div>
+      <section aria-labelledby="totals-h" className="space-y-4">
+        <h2 id="totals-h" className="text-lg">Your totals</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatCard label="Everything together" value={amount(p.total_value_points)}
+            sub={<span className={`font-bold ${toneOf(gainDirection(p.total_return_points))}`}>{sinceStart(p.total_return_points)}</span>}
+            hint="Your money you can use and your shares, added together."
+            speak={`Everything together: ${amount(p.total_value_points)}. ${sinceStart(p.total_return_points)}.`} />
+          <StatCard label="Money you can use" value={amount(p.available_points)}
+            hint="Practice money you have not spent yet. You can use it to buy shares."
+            speak={`Money you can use: ${amount(p.available_points)}`} />
+          <StatCard label="Money in shares" value={amount(p.holdings_value_points)} sub={`You paid ${amount(p.invested_points)}`}
+            hint="What all your shares are worth at the latest price."
+            speak={`Money in shares: ${amount(p.holdings_value_points)}. You paid ${amount(p.invested_points)}.`} />
+          <StatCard label="If you sold your shares now" value={<span className={toneOf(gainDirection(p.unrealized_pnl_points))}>{aheadBehind(p.unrealized_pnl_points)}</span>}
+            hint="Ahead means your shares are worth more than you paid. Behind means less."
+            speak={`If you sold your shares now: ${aheadBehind(p.unrealized_pnl_points)}`} />
+          <StatCard label="Shares you already sold" value={<span className={toneOf(gainDirection(p.realized_pnl_points))}>{aheadBehind(p.realized_pnl_points)}</span>}
+            hint="What you got back from sales, compared with what you paid for those shares."
+            speak={`Shares you already sold: ${aheadBehind(p.realized_pnl_points)}`} />
+        </div>
+        <div className="extra grid gap-2 sm:grid-cols-2">
+          <Explain term="portfolio" />
+          <Explain term="profit" />
+        </div>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="card min-w-0 lg:col-span-2">
-          <h2 className="mb-3 text-lg">What you own</h2>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <section className="card min-w-0 p-5 sm:p-6 lg:col-span-2" aria-labelledby="own-h">
+          <h2 id="own-h" className="text-lg">What you own</h2>
           {!p.holdings.length ? <Empty>You don't own any shares yet. <Link to="/markets" className="font-bold text-brand-700 hover:underline">Find shares</Link> to buy your first one.</Empty> : (
-            <div className="-mx-4 overflow-x-auto sm:mx-0">
-              <table className="min-w-full divide-y divide-slate-100">
-                <thead>
-                  <tr>
-                    <th className="th">Company</th><th className="th text-right">You have</th><th className="th text-right">You paid</th>
-                    <th className="th text-right">Worth now</th><th className="th text-right">Ahead or behind</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {p.holdings.map((h) => {
-                    const d = gainDirection(h.unrealized_pnl_points);
-                    return (
-                      <tr key={h.stock_id} className="hover:bg-slate-50">
-                        <td className="td">
-                          <div className="flex items-center gap-2">
-                            <Link to={stockPath(h.exchange, h.symbol)} className="flex items-center gap-2 font-medium text-brand-700 hover:underline">{h.symbol}<ExchangeBadge exchange={h.exchange} /></Link>
-                            <button className="ml-auto rounded-md border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                              onClick={() => setSelling(h)} aria-label={`Sell ${h.symbol}`}>Sell</button>
-                          </div>
-                          <div className="max-w-[12rem] truncate text-xs text-slate-500">{h.company_name}</div>
-                        </td>
-                        <td className="td text-right">{sharesWords(h.quantity)}</td>
-                        <td className="td text-right tabular-nums">{amount(h.cost_basis_points)}</td>
-                        <td className="td text-right tabular-nums">
-                          {amount(h.market_value_points)}
-                          {h.fx_missing && <div className="text-xs text-slate-500">Dollar rate missing: shown at what you paid</div>}
-                        </td>
-                        <td className={`td text-right ${toneOf(d)}`}>
-                          <span aria-hidden="true">{arrow(d)} </span>{d === "same" ? "Even" : `${d === "up" ? "Ahead" : "Behind"} by ${amount(h.unrealized_pnl_points)}`}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <p className="mb-4 text-sm text-slate-600">One box for each company. Each box says how many shares you have, what you paid, what they are worth now, and whether you are ahead or behind.</p>
+              <ul className="space-y-4">
+                {p.holdings.map((h) => {
+                  const d = gainDirection(h.unrealized_pnl_points);
+                  return (
+                    <li key={h.stock_id} className="rounded-2xl border border-slate-200 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link to={stockPath(h.exchange, h.symbol)} className="inline-flex items-center gap-2 text-lg font-bold text-brand-700 hover:underline">{h.symbol}<ExchangeBadge exchange={h.exchange} /></Link>
+                          <div className="text-sm text-slate-600">{h.company_name}</div>
+                        </div>
+                        <button className="btn-danger px-4 py-1.5" onClick={() => setSelling(h)} aria-label={`Sell ${h.symbol}`}>Sell</button>
+                      </div>
+                      <p className={`mt-2 flex items-center gap-1.5 font-bold ${toneOf(d)}`}>
+                        <DirIcon d={d} />{holdingSummary(h.unrealized_pnl_percent) || aheadBehind(h.unrealized_pnl_points)}
+                      </p>
+                      <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                        <div><dt className="text-sm text-slate-600">You have</dt><dd className="font-bold">{sharesWords(h.quantity)}</dd>
+                          {sharesHint(h.quantity) && <dd className="text-sm text-slate-600">{sharesHint(h.quantity)}</dd>}</div>
+                        <div><dt className="text-sm text-slate-600">You paid</dt><dd className="font-bold tabular-nums">{amount(h.cost_basis_points)}</dd></div>
+                        <div><dt className="text-sm text-slate-600">Worth now</dt><dd className="font-bold tabular-nums">{amount(h.market_value_points)}</dd>
+                          {h.fx_missing && <dd className="text-sm text-slate-600">Dollar rate missing: shown at what you paid</dd>}</div>
+                        <div><dt className="text-sm text-slate-600">Ahead or behind</dt><dd className={`font-bold ${toneOf(d)}`}>{aheadBehind(h.unrealized_pnl_points, "")}</dd></div>
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
-        </div>
-        <div className="card">
-          <h2 className="mb-3 text-lg">Where your share money is</h2>
+        </section>
+        <section className="card extra p-5 sm:p-6" aria-labelledby="where-h">
+          <h2 id="where-h" className="mb-1 text-lg">Where your share money is</h2>
+          <p className="mb-3 text-sm text-slate-600">A bigger slice means more of your share money is in that company.</p>
           {alloc.length ? <AllocationChart items={alloc} /> : <Empty>Nothing to show yet.</Empty>}
-        </div>
+        </section>
       </div>
 
-      <div className="card">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="card extra p-5 sm:p-6">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg">Everything you bought and sold</h2>
-          <select className="input w-36" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type filter">
+          <select className="input w-36" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Show buys, sells or both">
             <option value="">Buys and sells</option><option value="BUY">Only buys</option><option value="SELL">Only sells</option>
           </select>
         </div>
+        <p className="mb-3 text-sm text-slate-600">Each line is one time you bought or sold. The newest is first. Slide the table sideways to see more.</p>
         {txns.isLoading ? <Spinner /> : txns.error ? <ErrorBox error={txns.error} /> : (
           <>
             <TransactionsTable items={txns.data!.items} />

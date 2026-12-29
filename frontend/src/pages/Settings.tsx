@@ -8,6 +8,7 @@ import { aheadBehind, amount, gainDirection, toneOf } from "../lib/plain";
 import { ErrorBox } from "../components/ui";
 import { STATIC_MODE } from "../lib/http";
 import { ThemePicker } from "../lib/theme";
+import { canSpeak, useComfort, type Comfort } from "../lib/comfort";
 import { APP_NAME } from "../lib/brand";
 
 function DataStatusPanel() {
@@ -118,6 +119,38 @@ function AdminPanel() {
   );
 }
 
+const COMFORT: [keyof Comfort, string, string][] = [
+  ["bigNumbers", "Bigger numbers", "Numbers and money signs are drawn larger than the words around them."],
+  ["clearFont", "Clearer letters and numbers", "Uses a font where look-alike characters are easy to tell apart, like 0 and O, or 1, l and I."],
+  ["reduced", "Show less on each page", "Hides extra lists and notes, so each page shows only the main things."],
+  ["readAloud", "Read aloud", "Adds a Read button next to numbers and sentences. Your device speaks them."],
+];
+
+function ComfortPanel() {
+  const { comfort, set } = useComfort();
+  return (
+    <div className="card">
+      <h2 className="mb-1 text-lg">Reading comfort</h2>
+      <p className="mb-4 text-sm text-slate-600">Turn on anything that makes the app easier for you. Your choices are saved on this device and used on every page.</p>
+      <div className="space-y-3">
+        {COMFORT.map(([key, title, help]) => {
+          const off = key === "readAloud" && !canSpeak();
+          return (
+            <label key={key} className={`flex items-start gap-3 rounded-xl border border-slate-200 p-3 ${off ? "opacity-60" : "cursor-pointer hover:bg-slate-50"}`}>
+              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-brand-600" checked={comfort[key]} disabled={off}
+                onChange={(e) => set(key, e.target.checked)} />
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="block text-sm text-slate-600">{off ? "This device or browser cannot read aloud." : help}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Settings() {
   const { user, logout } = useAuth();
   const qc = useQueryClient();
@@ -142,6 +175,8 @@ export default function Settings() {
         {STATIC_MODE && <p className="mt-3 text-xs text-slate-500">Your profile is saved only on this device. If you clear the app or browser data, it is deleted.</p>}
         <button className="btn-secondary mt-4" onClick={logout}>Log out</button>
       </div>
+
+      <ComfortPanel />
 
       <div className="card">
         <h2 className="mb-1 text-lg">Light or dark?</h2>

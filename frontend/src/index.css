@@ -30,3 +30,36 @@
 @media (prefers-reduced-motion: reduce) { .confetti-piece { display: none; } }
 @keyframes pop-in { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
 .pop-in { animation: pop-in .45s ease-out both; }
+
+/* ---------------------------------------------------------------- reading comfort (Settings) */
+/* Larger numbers: the same fonts, but only digits and money signs are drawn 125% bigger. */
+@font-face {
+  font-family: "Big digits Lexend";
+  src: url("../node_modules/@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  unicode-range: U+30-39, U+24, U+20B9;
+  size-adjust: 125%;
+}
+@font-face {
+  font-family: "Big digits Atkinson";
+  src: url("../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  unicode-range: U+30-39, U+24, U+20B9;
+  size-adjust: 125%;
+}
+@font-face {
+  font-family: "Big digits Atkinson";
+  src: url("../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");
+  font-weight: 500 900;
+  unicode-range: U+30-39, U+24, U+20B9;
+  size-adjust: 125%;
+}
+/* Clear font: Atkinson Hyperlegible keeps look-alike characters (0 O, 1 l I, 5 S) apart. */
+html.clear-font { font-family: "Atkinson Hyperlegible", "Lexend Variable", Verdana, Arial, sans-serif; }
+html.big-numbers { font-family: "Big digits Lexend", "Lexend Variable", "Lexend", Verdana, Arial, sans-serif; }
+html.big-numbers.clear-font { font-family: "Big digits Atkinson", "Atkinson Hyperlegible", Verdana, Arial, sans-serif; }
+/* Less on screen: extra content is hidden. */
+html.reduced .extra { display: none !important; }
+
+/* Visible keyboard focus everywhere. */
+:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; border-radius: 6px; }

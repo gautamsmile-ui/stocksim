@@ -12,7 +12,7 @@ export default function AllocationChart({ items }: { items: { name: string; valu
   const c = chartColors(useTheme().dark);
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row lg:flex-col xl:flex-row">
-      <div className="h-48 w-48 shrink-0">
+      <div className="h-48 w-48 shrink-0" aria-hidden="true" ref={(el) => el?.setAttribute("inert", "")}>
         <ResponsiveContainer>
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={80} paddingAngle={1} isAnimationActive={false} stroke={c.tooltipBg}>
