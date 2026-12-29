@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write  # to keep the schedule switched on (see the last step)
 
 concurrency:
   group: pages-deploy
@@ -94,3 +95,12 @@ jobs:
             commit -q -m "Deploy site and prices ($(date -u +%Y-%m-%dT%H:%MZ))"
           git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
           echo "Site: https://${GITHUB_REPOSITORY_OWNER}.github.io/${{ github.event.repository.name }}/" >> "$GITHUB_STEP_SUMMARY"
+
+      # GitHub switches off scheduled workflows in a repository with no activity for 60 days.
+      # Re-enabling the workflow on every run resets that timer, so prices and new IPOs keep
+      # being added even if nobody pushes anything.
+      - name: Keep the schedule switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/enable" || echo "could not re-enable (ignored)"
