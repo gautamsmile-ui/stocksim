@@ -1,11 +1,13 @@
 # Publishes the GitHub Pages edition of Dyscalc and refreshes prices.
 #
-# Runs every 2 hours on weekdays (plus early Saturday UTC for Friday's U.S. close),
-# on every push to main, and on manual "Run workflow". GitHub often starts scheduled
-# runs late, so frequent slots keep the site close to the latest close.
+# GitHub's timed schedule is best effort: it often starts runs hours late or skips them.
+# So every run ends by waiting NEXT_UPDATE_MINUTES and then starting the next run itself
+# (workflow_dispatch). That keeps prices refreshing about once an hour on weekdays, all day.
+# The chain pauses after Friday's U.S. close is in (Saturday 03:00 UTC); the timed schedule
+# below starts it again on Monday, and also restarts it if a run ever fails to queue the next.
 #
-# - Indian stocks: NSE end-of-day bhavcopy (published a few hours after the 15:30 IST close).
-#   Splits, bonuses and demergers are detected and the history is adjusted for them.
+# - Indian stocks: NSE end-of-day bhavcopy (published around 18:00-19:00 IST, a few hours after
+#   the 15:30 IST close). Splits, bonuses and demergers are detected and the history is adjusted.
 # - U.S. stocks and world indexes: Yahoo Finance daily prices, plus 5-minute prices for the
 #   latest (or current) trading day.
 name: Update prices & deploy site
@@ -29,7 +31,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 140
     env:
       DATABASE_URL: sqlite:///data_cache/stocksim.db
       DATA_CACHE_DIR: data_cache
@@ -42,6 +44,7 @@ jobs:
       NSE_AUTO_DISCOVER: "true"
       NSE_AUTO_MIN_PRICE: "100"
       DEEP_BACKFILL_MINUTES: "35"
+      NEXT_UPDATE_MINUTES: "45"
     steps:
       - uses: actions/checkout@v4
 
@@ -104,3 +107,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/enable" || echo "could not re-enable (ignored)"
+
+
+      # Start the next update ourselves instead of waiting for GitHub's unreliable timed schedule.
+      # (A workflow_dispatch made with the job's own token does start a new run.)
+      - name: Queue the next update
+        if: (success() || failure()) && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dow=$(date -u +%u); hm=$(date -u +%H%M)
+          if [ "$dow" = 7 ] || { [ "$dow" = 6 ] && [ "$hm" -ge 0300 ]; }; then
+            echo "Weekend: no more updates until the Monday schedule." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sleep $(( NEXT_UPDATE_MINUTES * 60 ))
+          gh workflow run deploy-pages.yml --ref main
+          echo "Next update queued at $(date -u +%H:%M) UTC." >> "$GITHUB_STEP_SUMMARY"
