@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { stockPath } from "../lib/format";
 import { aheadBehind, amount, gainDirection, holdingSummary, sharesHint, sharesWords, sinceStart, toneOf } from "../lib/plain";
-import { DirIcon, Empty, ErrorBox, ExchangeBadge, Explain, Pagination, Spinner, StatCard } from "../components/ui";
+import { CompareBars, DirIcon, Empty, ErrorBox, ExchangeBadge, Explain, Pagination, Say, Spinner, StatCard } from "../components/ui";
 import AllocationChart from "../components/AllocationChart";
 import TransactionsTable from "../components/TransactionsTable";
 import SellDialog from "../components/SellDialog";
@@ -36,11 +36,30 @@ export default function Portfolio() {
 
       <section aria-labelledby="totals-h" className="space-y-4">
         <h2 id="totals-h" className="text-lg">Your totals</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard label="Everything together" value={amount(p.total_value_points)}
-            sub={<span className={`font-bold ${toneOf(gainDirection(p.total_return_points))}`}>{sinceStart(p.total_return_points)}</span>}
-            hint="Your money you can use and your shares, added together."
-            speak={`Everything together: ${amount(p.total_value_points)}. ${sinceStart(p.total_return_points)}.`} />
+        <div className="card p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-600">Everything together (your money and your shares)</h3>
+            <Say label="Everything together" text={`Everything together: ${amount(p.total_value_points)}. You started with ${amount(p.starting_points)}. ${sinceStart(p.total_return_points)}.`} />
+          </div>
+          <div className="mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl">{amount(p.total_value_points)}</div>
+          <p className={`mt-1 flex items-center gap-1.5 font-bold ${toneOf(gainDirection(p.total_return_points))}`}>
+            <DirIcon d={gainDirection(p.total_return_points)} />{sinceStart(p.total_return_points)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">You started with {amount(p.starting_points)} of practice money.</p>
+          <div className="mt-4 max-w-md">
+            <CompareBars
+              rows={[
+                { label: "You started with", value: Number(p.starting_points), text: amount(p.starting_points), tone: "bg-slate-400" },
+                { label: "You have now", value: Number(p.total_value_points), text: amount(p.total_value_points),
+                  tone: gainDirection(p.total_return_points) === "down" ? "bg-rose-600" : gainDirection(p.total_return_points) === "up" ? "bg-emerald-600" : "bg-slate-600" },
+              ]}
+              caption={gainDirection(p.total_return_points) === "up" ? "The bar for now is longer: you have more than you started with."
+                : gainDirection(p.total_return_points) === "down" ? "The bar for now is shorter: you have less than you started with."
+                : "The bars are the same length: you have what you started with."}
+            />
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <StatCard label="Money you can use" value={amount(p.available_points)}
             hint="Practice money you have not spent yet. You can use it to buy shares."
             speak={`Money you can use: ${amount(p.available_points)}`} />
@@ -54,7 +73,8 @@ export default function Portfolio() {
             hint="What you got back from sales, compared with what you paid for those shares."
             speak={`Shares you already sold: ${aheadBehind(p.realized_pnl_points)}`} />
         </div>
-        <div className="extra grid gap-2 sm:grid-cols-2">
+        <div className="extra grid gap-2 sm:grid-cols-3">
+          <Explain term="share" />
           <Explain term="portfolio" />
           <Explain term="profit" />
         </div>

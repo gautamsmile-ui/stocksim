@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { canSpeak, useComfort } from "../lib/comfort";
-import { changeSentence, cueWords, direction, speakable, toneOf, type Direction } from "../lib/plain";
+import { arrow, changeSentence, cueWords, direction, moveWords, speakable, toneOf, type Direction } from "../lib/plain";
 
 export function Spinner({ label = "Loading…" }: { label?: string }) {
   return (
@@ -24,9 +24,19 @@ export function Empty({ children }: { children: ReactNode }) {
  * One key number in its own card: a label, the exact value, and a sentence saying what it means.
  * `speak` is the text for the optional read-aloud button.
  */
-export function StatCard({ label, value, sub, subTone, hint, speak }: {
-  label: string; value: ReactNode; sub?: ReactNode; subTone?: string; hint?: string; speak?: string;
+export function StatCard({ label, value, sub, subTone, hint, speak, compact = false }: {
+  label: string; value: ReactNode; sub?: ReactNode; subTone?: string; hint?: string; speak?: string; compact?: boolean;
 }) {
+  if (compact) {
+    // The original small card (used on the Home page): the hint is a tooltip.
+    return (
+      <div className="card" title={hint}>
+        <div className="text-sm font-bold text-slate-500">{label}</div>
+        <div className="mt-1 text-xl font-extrabold tabular-nums sm:text-2xl">{value}</div>
+        {sub !== undefined && <div className={`mt-0.5 text-sm tabular-nums ${subTone ?? "text-slate-500"}`}>{sub}</div>}
+      </div>
+    );
+  }
   return (
     <div className="card flex flex-col gap-1.5 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-2">
@@ -53,8 +63,16 @@ export function DirIcon({ d, className = "h-4 w-4" }: { d: Direction; className?
  * A price change: arrow icon + a short cue ("Small rise", "Big drop", "Steady"). With `long`,
  * adds the fuller sentence: "Went up a little · ₹2 more for every ₹100". No percentages.
  */
-export function Change({ pct, long = false, className = "" }: { pct?: string | number | null; long?: boolean; className?: string }) {
+export function Change({ pct, long = false, classic = false, className = "" }: { pct?: string | number | null; long?: boolean; classic?: boolean; className?: string }) {
   const d = direction(pct);
+  if (classic) {
+    // The original wording (used on the Home page): "▲ Up a little".
+    return (
+      <span className={`${toneOf(d)} ${className}`}>
+        <span aria-hidden="true">{arrow(d)} </span>{long ? changeSentence(pct) : moveWords(pct, false)}
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex items-start gap-1 ${toneOf(d)} ${className}`}>
       <DirIcon d={d} className="mt-0.5 h-4 w-4" />
