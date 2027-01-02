@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/stocksim/favicon.png" />
+    <link rel="apple-touch-icon" href="/stocksim/apple-touch-icon.png" />
+    <meta name="description" content="Dyscalc: stock market practice made for people with dyscalculia. Pretend money, real prices, and changes explained in words instead of percentages." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Dyscalc – Stock market practice made for dyscalculia</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a white flash in dark mode.
+      try {
+        var t = localStorage.getItem("stocksim.theme");
+        if (t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/stocksim/assets/index-fdnLuGGY.js"></script>
+    <link rel="modulepreload" crossorigin href="/stocksim/assets/vendor-SimU6Ajv.js">
+    <link rel="modulepreload" crossorigin href="/stocksim/assets/recharts-BHM9W_ww.js">
+    <link rel="stylesheet" crossorigin href="/stocksim/assets/index-Bqjl0BdH.css">
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root"></div>
+  </body>
+</html>
